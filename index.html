@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="形语 BodyLab">
+  <meta name="theme-color" content="#F7F6F3">
+  <title>形语 BodyLab · 身材体态建模</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
+  <link rel="icon" type="image/png" href="./icon-180.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="header-row">
+        <div>
+          <p class="eyebrow">STEP 1 · 本地隐私体态建模</p>
+          <h1 class="app-title">形语 BodyLab</h1>
+        </div>
+        <div class="privacy-pill" title="照片与围度仅保存在本机浏览器">🔒 仅存本机</div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- TAB 1: MEASUREMENTS & GOALS -->
+      <section id="view-profile" class="tab-view active" aria-label="围度与目标">
+        <!-- Live Metrics Hero -->
+        <div class="metrics-hero">
+          <div class="metric-col">
+            <span class="metric-label">BMI</span>
+            <span class="metric-val" id="metricBmi">18.8</span>
+            <span class="metric-tag" id="metricBmiTag">标准偏轻</span>
+          </div>
+          <div class="metric-sep"></div>
+          <div class="metric-col">
+            <span class="metric-label">腰臀比 WHR</span>
+            <span class="metric-val" id="metricWhr">0.75</span>
+            <span class="metric-tag" id="metricWhrTag">曲线匀称</span>
+          </div>
+          <div class="metric-sep"></div>
+          <div class="metric-col">
+            <span class="metric-label">建模进度</span>
+            <span class="metric-val" id="metricProgress">0%</span>
+            <span class="metric-tag" id="metricProgressTag">待采集</span>
+          </div>
+        </div>
+
+        <!-- Core Measurements -->
+        <div class="card">
+          <div class="card-head">
+            <h2>基础围度（已预填）</h2>
+            <span class="sub-hint">单位：cm / kg</span>
+          </div>
+          <div class="input-grid">
+            <label class="field">
+              <span>身高 (cm)</span>
+              <input type="number" step="0.1" id="f-height" data-field="height" placeholder="163">
+            </label>
+            <label class="field">
+              <span>体重 (kg)</span>
+              <input type="number" step="0.1" id="f-weight" data-field="weight" placeholder="50">
+            </label>
+            <label class="field">
+              <span>腰围 (cm) <em>最细处</em></span>
+              <input type="number" step="0.1" id="f-waist" data-field="waist" placeholder="69">
+            </label>
+            <label class="field">
+              <span>臀围 (cm) <em>最丰满处</em></span>
+              <input type="number" step="0.1" id="f-hip" data-field="hip" placeholder="92">
+            </label>
+          </div>
+        </div>
+
+        <!-- Detailed Optional Measurements -->
+        <div class="card">
+          <div class="card-head">
+            <h2>精细围度（选填 · 更准）</h2>
+            <button type="button" class="link-btn" id="toggleGuideBtn">测量方法 ▾</button>
+          </div>
+          <div id="measureGuide" class="guide-box hidden">
+            <p>• <strong>肩宽</strong>：站直，量两侧肩峰骨最外侧之间的直线距离。</p>
+            <p>• <strong>上胸围/下胸围</strong>：自然呼吸，软尺水平绕胸部最丰满处。</p>
+            <p>• <strong>大臂围</strong>：手臂自然下垂，量上臂最粗处（看拜拜肉变化）。</p>
+            <p>• <strong>大腿围</strong>：双脚并拢，量臀线下方约 3cm 大腿根部最粗处。</p>
+            <p>• <strong>小腿围</strong>：量小腿肚最粗处。</p>
+          </div>
+          <div class="input-grid">
+            <label class="field">
+              <span>肩宽 (cm)</span>
+              <input type="number" step="0.1" id="f-shoulder" data-field="shoulder" placeholder="选填">
+            </label>
+            <label class="field">
+              <span>胸围 (cm)</span>
+              <input type="number" step="0.1" id="f-bust" data-field="bust" placeholder="选填">
+            </label>
+            <label class="field">
+              <span>大臂围 (cm)</span>
+              <input type="number" step="0.1" id="f-arm" data-field="arm" placeholder="选填">
+            </label>
+            <label class="field">
+              <span>大腿根围 (cm)</span>
+              <input type="number" step="0.1" id="f-thigh" data-field="thigh" placeholder="选填">
+            </label>
+            <label class="field">
+              <span>小腿围 (cm)</span>
+              <input type="number" step="0.1" id="f-calf" data-field="calf" placeholder="选填">
+            </label>
+            <label class="field">
+              <span>体脂率 (%)</span>
+              <input type="number" step="0.1" id="f-bodyfat" data-field="bodyfat" placeholder="选填">
+            </label>
+          </div>
+        </div>
+
+        <!-- Goals & Preferences -->
+        <div class="card">
+          <div class="card-head">
+            <h2>健身目标（可多选）</h2>
+          </div>
+          <div class="chip-grid" id="goalChips"></div>
+
+          <div class="sub-section-title">训练场地与器械（可多选）</div>
+          <div class="chip-grid" id="envChips"></div>
+
+          <div class="sub-section-title">每周频率 & 单次时长</div>
+          <div class="two-col-select">
+            <select id="f-freq" class="select-input">
+              <option value="每周 2–3 次">每周 2–3 次</option>
+              <option value="每周 3–4 次" selected>每周 3–4 次</option>
+              <option value="每周 4–5 次">每周 4–5 次</option>
+            </select>
+            <select id="f-duration" class="select-input">
+              <option value="每次 20–30 分钟">每次 20–30 分钟</option>
+              <option value="每次 30–45 分钟" selected>每次 30–45 分钟</option>
+              <option value="每次 45–60 分钟">每次 45–60 分钟</option>
+            </select>
+          </div>
+
+          <div class="sub-section-title">关节 / 旧伤 / 在意部位备注</div>
+          <textarea
+            id="f-notes"
+            class="note-input"
+            rows="2"
+            placeholder="例如：久坐肩颈僵硬、想改善小腹/斜方肌、膝盖下蹲偶尔响…"
+          ></textarea>
+        </div>
+
+        <button type="button" class="primary-btn full-btn" id="goCaptureBtn">下一步：去拍体态照 →</button>
+      </section>
+
+      <!-- TAB 2: PHOTO & VIDEO CAPTURE GUIDE -->
+      <section id="view-capture" class="tab-view" aria-label="拍摄向导">
+        <div class="card tips-banner">
+          <div class="tips-title">📸 拍摄黄金 4 条（拍准比拍美重要）</div>
+          <ul>
+            <li><strong>穿贴身运动装</strong>：运动背心 + 瑜伽裤/短裤，头发扎起露耳垂和脖颈。</li>
+            <li><strong>手机放腰腹高度</strong>（约 90–100cm），距离约 2 米，镜头平直不仰拍、不开广角拉伸。</li>
+            <li><strong>自然放松站立</strong>：深吸一口气吐出，别刻意吸肚子或用力挺胸。</li>
+            <li><strong>光线均匀、背景简洁</strong>：逆光或杂乱背景会影响体态线条判断。</li>
+          </ul>
+        </div>
+
+        <div class="section-label">一、静态体态照（必拍前 3 张 · 第 4 张强烈建议）</div>
+        <div id="photoSlotsContainer" class="slots-stack"></div>
+
+        <div class="section-label">二、动态评估短视频（选拍 · 用 iPhone 相机直接拍 10–15 秒）</div>
+        <div id="videoGuideContainer" class="slots-stack"></div>
+
+        <button type="button" class="primary-btn full-btn" id="goExportBtn">下一步：生成数据卡与拼图 →</button>
+      </section>
+
+      <!-- TAB 3: EXPORT TO KAREN -->
+      <section id="view-export" class="tab-view" aria-label="导出给Karen">
+        <div class="card">
+          <div class="card-head">
+            <h2>1. 三视图体态基准拼图</h2>
+            <label class="toggle-inline">
+              <input type="checkbox" id="gridOverlayToggle" checked>
+              <span>叠加参考线</span>
+            </label>
+          </div>
+          <p class="hint-text">自动将「正面 + 侧面 + 背面」在手机本地合成为一张带铅垂对齐线的体态分析图（全头到脚完整保留，不裁剪）。</p>
+          <div class="collage-wrap" id="collageWrap">
+            <div class="collage-empty" id="collageEmpty">请先在「拍摄向导」至少上传正面 / 侧面 / 背面中的 1 张照片</div>
+            <img id="collagePreview" class="collage-img hidden" alt="体态三视图拼图预览">
+          </div>
+          <div class="btn-row">
+            <button type="button" class="primary-btn" id="buildCollageBtn">生成 / 刷新拼图</button>
+            <button type="button" class="secondary-btn" id="downloadCollageBtn" disabled>保存拼图</button>
+          </div>
+          <p class="micro-hint">iPhone Safari 提示：点击「保存拼图」或直接<strong>长按上方预览图 → 存储到“照片”</strong>。</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>2. 身材建模数据卡</h2>
+            <span class="sub-hint">发给 Karen 即可分析</span>
+          </div>
+          <pre id="summaryPreview" class="summary-pre"></pre>
+          <button type="button" class="primary-btn full-btn" id="copySummaryBtn">一键复制数据卡</button>
+        </div>
+
+        <div class="card steps-card">
+          <div class="card-head">
+            <h2>3. 发给 Karen 开启第二步</h2>
+          </div>
+          <ol class="handoff-list">
+            <li>点上方<strong>「一键复制数据卡」</strong>，粘贴发到 Teams 私聊给我；</li>
+            <li>把保存好的<strong>三视图拼图</strong>（或 4 张原图）发给我；</li>
+            <li>如果拍了<strong>侧面徒手深蹲 10 秒视频</strong>，也可以顺手发来（或截 2 张蹲到最底部的帧）；</li>
+            <li>我收到后会输出你的<strong>体态/比例建模报告 + 定制周训练计划</strong>，然后直接装进 App 第二版供你每天打卡！</li>
+          </ol>
+        </div>
+
+        <div class="card danger-zone">
+          <div class="card-head">
+            <h2>本机隐私管理</h2>
+          </div>
+          <p class="hint-text">所有照片都保存在你手机浏览器的 IndexedDB 中，不会离开你的设备。随时可一键彻底清除。</p>
+          <button type="button" class="danger-btn full-btn" id="clearAllBtn">清空本机所有照片与数据</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Tab Bar -->
+    <nav class="tab-bar" aria-label="主导航">
+      <button class="tab-item active" data-tab="profile" type="button">
+        <span class="tab-icon">📐</span>
+        <span class="tab-label">围度目标</span>
+      </button>
+      <button class="tab-item" data-tab="capture" type="button">
+        <span class="tab-icon">📷</span>
+        <span class="tab-label">拍摄向导</span>
+      </button>
+      <button class="tab-item" data-tab="export" type="button">
+        <span class="tab-icon">📤</span>
+        <span class="tab-label">导出给Karen</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Hidden file input reused per slot -->
+  <input type="file" id="photoFileInput" accept="image/*" class="sr-only">
+  <canvas id="collageCanvas" class="sr-only"></canvas>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
