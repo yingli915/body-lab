@@ -350,12 +350,12 @@ function applyEcorcheStyling() {
         entry.focusMat = entry.origMat.clone();
         entry.focusMat.color.setHex(0xffffff);
         entry.focusMat.transparent = true;
-        entry.focusMat.opacity = 0.70;
+        entry.focusMat.opacity = 0.78;
         entry.focusMat.depthWrite = true;
         entry.focusMat.needsUpdate = true;
       }
-      entry.focusMat.emissive.setHex(0x6b1810);
-      entry.focusMat.emissiveIntensity = 0.24;
+      entry.focusMat.emissive.setHex(0x8c1d13);
+      entry.focusMat.emissiveIntensity = 0.30;
       entry.mesh.material = entry.focusMat;
       entry.mesh.renderOrder = 2;
     } else {
@@ -536,7 +536,8 @@ function initThree() {
         const mWorld = obj.matrixWorld.clone();
         const mWorldInv = mWorld.clone().invert();
 
-        const name = obj.name || obj.parent?.name || '';
+        const rawName = obj.name || obj.parent?.name || '';
+        const name = rawName.replace(/_/g, ' ');
         const layer = detectLayer(obj);
         const group = layer === 'skeleton' ? null : matchGroupForMeshName(name);
         ecorcheEntries.push({
