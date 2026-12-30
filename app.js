@@ -340,24 +340,29 @@ function applyEcorcheStyling() {
       entry.mesh.material = entry.origMat;
       continue;
     }
-    // Evaluation Mapping Mode!
+    // Evaluation Mode: preserve natural medical red-belly + white-tendon look (no muddy color*vertexColor multiply!)
     if (entry.group) {
       const isSelected = entry.group.id === selectedGroupId;
       if (!entry.evalMat) {
-        // Clone original material so vertex colors (red belly + white tendon!) are preserved while tinting!
         entry.evalMat = entry.origMat.clone();
       }
-      entry.evalMat.color.setHex(entry.group.color);
-      entry.evalMat.emissive.setHex(entry.group.color);
-      entry.evalMat.emissiveIntensity = isSelected ? 0.55 : 0.14;
-      entry.evalMat.opacity = isSelected ? 1.0 : 0.92;
-      entry.evalMat.transparent = false;
+      if (isSelected) {
+        // Crisp highlighted glow on the selected muscle (like medical rehab atlas)
+        entry.evalMat.color.setHex(0xffffff);
+        entry.evalMat.emissive.setHex(entry.group.color);
+        entry.evalMat.emissiveIntensity = 0.52;
+      } else {
+        // Keep natural red-belly + white-tendon intact with a gentle status rim tint
+        entry.evalMat.color.setHex(0xffffff);
+        entry.evalMat.emissive.setHex(entry.group.color);
+        entry.evalMat.emissiveIntensity = 0.10;
+      }
       entry.mesh.material = entry.evalMat;
     } else {
-      // Non-target muscles stay subtle muted anatomical tone so Ying's target muscles POP!
+      // Soften non-evaluated muscles slightly while keeping natural anatomical tone
       if (!entry.dimMat) {
         entry.dimMat = entry.origMat.clone();
-        entry.dimMat.color.setHex(0x8a7d79);
+        entry.dimMat.color.setHex(0xd8cbc7);
         entry.dimMat.emissive.setHex(0x000000);
         entry.dimMat.emissiveIntensity = 0;
       }
