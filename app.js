@@ -201,14 +201,17 @@ function showToast(msg) {
 // ================= THREE.JS MEDICAL ECORCHE + SCAN VIEWER =================
 let scene, camera, renderer, controls;
 let ecorcheGroup = null;
+let plumbGroup = null;
 let scanGroup = null;
 let scanLoaded = false;
 let currentSource = 'ecorche';
 let colorMode = 'eval'; // 'eval' | 'natural'
 let selectedGroupId = 'mid-traps';
 let layerVisible = { superficial: true, deep: true, skeleton: true };
+let postureMorph = 1.0; // 1.0 = Ying's current forward-head + rounded-shoulders posture, 0.0 = ideal aligned target
+let showPlumb = true;
 
-// Map each mesh in ecorche -> { mesh, name, layer, group, origMat }
+// Map each mesh in ecorche -> { mesh, name, layer, group, origMat, basePos, scaleX, scaleY, scaleZ, offX, offY, offZ }
 const ecorcheEntries = [];
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
@@ -231,6 +234,99 @@ function detectLayer(obj) {
     cur = cur.parent;
   }
   return 'skeleton';
+}
+
+function smoothstep(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+// Continuous C2 biomechanical deformation field applied in lockstep to all 634 bones & muscles:
+// - Calibrates female waist (68cm) & hip (92cm) silhouette
+// - Applies Ying's measured forward-head & rounded-shoulders posture at t=1.0, smoothly aligning to t=0.0!
+function applyPostureDeformation(t) {
+  for (const entry of ecorcheEntries) {
+    const base = entry.basePos;
+    if (!base) continue;
+    const posAttr = entry.mesh.geometry.attributes.position;
+    const arr = posAttr.array;
+    const { sx, sy, sz, ox, oy, oz } = entry;
+
+    for (let i = 0; i < base.length; i += 3) {
+      // World-normalized coordinates in meters (feet y=0, height=1.63m, +Z front, X left/right)
+      let wx = base[i] * sx + ox;
+      let wy = base[i + 1] * sy + oy;
+      let wz = base[i + 2] * sz + oz;
+
+      // 1) Female anthropometric waist/hip taper (68cm waist / 92cm hip)
+      const waistBell = Math.exp(-Math.pow((wy - 1.03) / 0.11, 2));
+      const hipBell   = Math.exp(-Math.pow((wy - 0.85) / 0.12, 2));
+      const waistScale = 1.0 - 0.11 * waistBell - (1 - t) * 0.03 * waistBell;
+      const hipScaleX  = 1.0 + 0.09 * hipBell;
+      wx *= waistScale * hipScaleX;
+      wz *= waistScale;
+      if (wz < 0) {
+        // Upper glute fullness boost in target (t -> 0)
+        wz -= (0.012 + (1 - t) * 0.016) * hipBell;
+      }
+
+      // 2) Forward Head Posture (+5.4cm anterior shift from C7 to head at t=1.0)
+      const neckWeight = smoothstep(1.24, 1.50, wy);
+      wz += t * 0.054 * neckWeight;
+
+      // 3) Rounded Shoulders & Mild Upper-Thoracic Kyphosis at t=1.0
+      const shBand = Math.exp(-Math.pow((wy - 1.27) / 0.14, 2));
+      const lateralWeight = smoothstep(0.09, 0.21, Math.abs(wx));
+      // Shoulders & upper arms roll forward (+4.4cm) and drop slightly
+      wz += t * 0.044 * shBand * lateralWeight;
+      wy -= t * 0.010 * shBand * lateralWeight;
+      // Mild upper-back kyphotic rounding on posterior midline
+      if (wz < 0 && Math.abs(wx) < 0.14) {
+        wz -= t * 0.014 * shBand * (1 - lateralWeight);
+      }
+
+      // Convert back to local mesh space
+      arr[i]     = (wx - ox) / sx;
+      arr[i + 1] = (wy - oy) / sy;
+      arr[i + 2] = (wz - oz) / sz;
+    }
+    posAttr.needsUpdate = true;
+  }
+  updatePlumbLine(t);
+}
+
+function updatePlumbLine(t) {
+  if (plumbGroup) scene.remove(plumbGroup);
+  plumbGroup = new THREE.Group();
+  const px = 0.30;
+  // Ideal vertical cyan plumb line
+  plumbGroup.add(new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(px, 0.02, 0), new THREE.Vector3(px, 1.63, 0)]),
+    new THREE.LineBasicMaterial({ color: 0x4CC9B0, transparent: true, opacity: 0.8 })
+  ));
+  // 5 actual anatomical landmarks (Ear, Shoulder, Hip, Knee, Ankle)
+  const pts = [
+    new THREE.Vector3(px, 1.51, t * 0.054),
+    new THREE.Vector3(px, 1.31 - t * 0.010, t * 0.044),
+    new THREE.Vector3(px, 0.86, 0),
+    new THREE.Vector3(px, 0.45, 0),
+    new THREE.Vector3(px, 0.07, 0)
+  ];
+  plumbGroup.add(new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(pts),
+    new THREE.LineBasicMaterial({ color: t > 0.2 ? 0xF0A830 : 0x36B37E })
+  ));
+  pts.forEach((p, idx) => {
+    const isShifted = t > 0.2 && idx < 2;
+    const dot = new THREE.Mesh(
+      new THREE.SphereGeometry(0.013, 12, 10),
+      new THREE.MeshBasicMaterial({ color: isShifted ? 0xE05252 : 0x36B37E })
+    );
+    dot.position.copy(p);
+    plumbGroup.add(dot);
+  });
+  plumbGroup.visible = currentSource === 'ecorche' && showPlumb;
+  scene.add(plumbGroup);
 }
 
 function applyEcorcheStyling() {
@@ -410,23 +506,41 @@ function initThree() {
       const scaleY = size.y > 0.1 ? (1.63 / size.y) : 1;
       const scaleX = scaleY * 0.89;
       const scaleZ = scaleY * 0.87;
+      const ox = -center.x * scaleX;
+      const oy = -box.min.y * scaleY;
+      const oz = -center.z * scaleZ;
       root.scale.set(scaleX, scaleY, scaleZ);
-      root.position.set(-center.x * scaleX, -box.min.y * scaleY, -center.z * scaleZ);
+      root.position.set(ox, oy, oz);
 
       root.traverse(obj => {
         if (!obj.isMesh) return;
+        // Convert quantized/non-float positions to Float32Array so live posture morphing works smoothly!
+        const pAttr = obj.geometry.attributes.position;
+        const floatPos = new Float32Array(pAttr.count * 3);
+        for (let i = 0; i < pAttr.count; i++) {
+          floatPos[i * 3]     = pAttr.getX(i);
+          floatPos[i * 3 + 1] = pAttr.getY(i);
+          floatPos[i * 3 + 2] = pAttr.getZ(i);
+        }
+        obj.geometry.setAttribute('position', new THREE.BufferAttribute(floatPos, 3));
+        const basePos = new Float32Array(floatPos);
+
         const name = obj.name || obj.parent?.name || '';
         const layer = detectLayer(obj);
         const group = layer === 'skeleton' ? null : matchGroupForMeshName(name);
-        ecorcheEntries.push({ mesh: obj, name, layer, group, origMat: obj.material });
+        ecorcheEntries.push({
+          mesh: obj, name, layer, group, origMat: obj.material,
+          basePos, sx: scaleX, sy: scaleY, sz: scaleZ, ox, oy, oz
+        });
       });
 
       ecorcheGroup.add(root);
       ecorcheGroup.visible = currentSource === 'ecorche';
       scene.add(ecorcheGroup);
+      applyPostureDeformation(postureMorph);
       selectGroup('mid-traps', false);
-      setCameraPreset('shoulder');
-      document.getElementById('stageHint').textContent = '点任意肌肉/骨骼看详情 · 可开关「浅层肌肉」剥层看深层';
+      setCameraPreset('side');
+      document.getElementById('stageHint').textContent = '已按你侧面照还原头前伸+圆肩 · 拖动「体态校准」对比回正';
     },
     xhr => {
       if (xhr.total) {
@@ -554,12 +668,27 @@ document.querySelectorAll('#modelSourceSeg .seg-btn').forEach(btn => {
     document.getElementById('muscleLegend').classList.toggle('hidden', currentSource !== 'ecorche');
     document.getElementById('scanControls').classList.toggle('hidden', currentSource !== 'scan');
     if (ecorcheGroup) ecorcheGroup.visible = currentSource === 'ecorche';
+    if (plumbGroup) plumbGroup.visible = currentSource === 'ecorche' && showPlumb;
     if (scanGroup) scanGroup.visible = currentSource === 'scan';
     if (currentSource === 'scan') {
       ensureUserScanLoaded();
       setCameraPreset('iso');
     }
   });
+});
+
+document.getElementById('togglePlumbBtn').addEventListener('click', e => {
+  showPlumb = !showPlumb;
+  e.target.classList.toggle('active', showPlumb);
+  if (plumbGroup) plumbGroup.visible = currentSource === 'ecorche' && showPlumb;
+});
+
+document.getElementById('postureMorphSlider').addEventListener('input', e => {
+  const v = Number(e.target.value);
+  postureMorph = v / 100;
+  const lbl = v >= 85 ? '当前体态' : v <= 15 ? '标准回正 ✨' : `改善 ${100 - v}%`;
+  document.getElementById('postureMorphVal').textContent = lbl;
+  applyPostureDeformation(postureMorph);
 });
 
 document.querySelectorAll('[data-color]').forEach(btn => {

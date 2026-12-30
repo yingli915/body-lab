@@ -26,7 +26,7 @@
     <header class="app-header">
       <div class="header-row">
         <div>
-          <p class="eyebrow">BODYLAB V6 · 医学级 3D 骨骼肌肉解剖</p>
+          <p class="eyebrow">BODYLAB V7 · 你的真实体态 3D 肌肉骨骼</p>
           <h1 class="app-title">形语 BodyLab</h1>
         </div>
         <button type="button" class="mini-pill" id="resetCamBtn">回正视角</button>
@@ -59,6 +59,11 @@
             <div class="mode-row">
               <button type="button" class="mode-chip active" data-color="eval">我的评估映射</button>
               <button type="button" class="mode-chip" data-color="natural">纯解剖原色</button>
+              <button type="button" class="mode-chip active" id="togglePlumbBtn">体态力线</button>
+            </div>
+            <div class="slider-row">
+              <label for="postureMorphSlider">体态校准 <strong id="postureMorphVal">当前体态</strong></label>
+              <input type="range" id="postureMorphSlider" min="0" max="100" value="100">
             </div>
             <div class="layer-row">
               <button type="button" class="layer-btn active" data-layer="superficial">浅层肌肉</button>
@@ -208,6 +213,13 @@
       font-size: 12px; font-weight: 600; padding: 7px 4px; border-radius: 10px; cursor: pointer; font-family: inherit;
     }
     .layer-btn.active { background: #E9F1EC; color: #266A4A; border-color: rgba(54,179,126,0.4); }
+    .slider-row {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 12px; color: var(--text-sub); padding: 2px 4px;
+    }
+    .slider-row label { min-width: 112px; font-weight: 600; }
+    .slider-row strong { color: var(--accent); }
+    .slider-row input[type="range"] { flex: 1; accent-color: var(--accent); }
     .ins-en { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
     .attrib { margin: 10px 0 0; font-size: 10.5px; color: var(--text-muted); text-align: center; }
   </style>
