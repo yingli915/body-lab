@@ -205,7 +205,7 @@ let plumbGroup = null;
 let scanGroup = null;
 let scanLoaded = false;
 let currentSource = 'ecorche';
-let colorMode = 'eval'; // 'eval' | 'natural'
+let colorMode = 'focus'; // 'focus' (ghosted surrounding muscles + solid selected muscle & skeleton) | 'natural'
 let selectedGroupId = 'mid-traps';
 let layerVisible = { superficial: true, deep: true, skeleton: true };
 let postureMorph = 1.0; // 1.0 = Ying's current forward-head + rounded-shoulders posture, 0.0 = ideal aligned target
@@ -334,39 +334,41 @@ function applyEcorcheStyling() {
     entry.mesh.visible = Boolean(layerVisible[entry.layer]);
     if (entry.layer === 'skeleton') {
       entry.mesh.material = entry.origMat;
+      entry.mesh.renderOrder = 1;
       continue;
     }
     if (colorMode === 'natural') {
       entry.mesh.material = entry.origMat;
+      entry.mesh.renderOrder = 1;
       continue;
     }
-    // Evaluation Mode: preserve natural medical red-belly + white-tendon look (no muddy color*vertexColor multiply!)
-    if (entry.group) {
-      const isSelected = entry.group.id === selectedGroupId;
-      if (!entry.evalMat) {
-        entry.evalMat = entry.origMat.clone();
+    // Focus Ghost Mode (like rehab anatomy illustration):
+    // Solid ivory skeleton + 100% solid crimson/white-tendon selected muscle + 13% ghosted surrounding muscles!
+    const isSelected = Boolean(entry.group && entry.group.id === selectedGroupId);
+    if (isSelected) {
+      if (!entry.focusMat) {
+        entry.focusMat = entry.origMat.clone();
+        entry.focusMat.color.setHex(0xffffff);
+        entry.focusMat.transparent = false;
+        entry.focusMat.opacity = 1.0;
+        entry.focusMat.depthWrite = true;
       }
-      if (isSelected) {
-        // Crisp highlighted glow on the selected muscle (like medical rehab atlas)
-        entry.evalMat.color.setHex(0xffffff);
-        entry.evalMat.emissive.setHex(entry.group.color);
-        entry.evalMat.emissiveIntensity = 0.52;
-      } else {
-        // Keep natural red-belly + white-tendon intact with a gentle status rim tint
-        entry.evalMat.color.setHex(0xffffff);
-        entry.evalMat.emissive.setHex(entry.group.color);
-        entry.evalMat.emissiveIntensity = 0.10;
-      }
-      entry.mesh.material = entry.evalMat;
+      entry.focusMat.emissive.setHex(0x6b1810);
+      entry.focusMat.emissiveIntensity = 0.22;
+      entry.mesh.material = entry.focusMat;
+      entry.mesh.renderOrder = 2;
     } else {
-      // Soften non-evaluated muscles slightly while keeping natural anatomical tone
-      if (!entry.dimMat) {
-        entry.dimMat = entry.origMat.clone();
-        entry.dimMat.color.setHex(0xd8cbc7);
-        entry.dimMat.emissive.setHex(0x000000);
-        entry.dimMat.emissiveIntensity = 0;
+      if (!entry.ghostMat) {
+        entry.ghostMat = entry.origMat.clone();
+        entry.ghostMat.color.setHex(0xf2e4df);
+        entry.ghostMat.emissive.setHex(0x000000);
+        entry.ghostMat.emissiveIntensity = 0;
+        entry.ghostMat.transparent = true;
+        entry.ghostMat.opacity = 0.13;
+        entry.ghostMat.depthWrite = false;
       }
-      entry.mesh.material = entry.dimMat;
+      entry.mesh.material = entry.ghostMat;
+      entry.mesh.renderOrder = 3;
     }
   }
 }
@@ -461,8 +463,8 @@ function initThree() {
   scene.add(rim);
 
   const disk = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.46, 0.48, 0.02, 48),
-    new THREE.MeshStandardMaterial({ color: 0x22292d, roughness: 0.75 })
+    new THREE.CylinderGeometry(0.46, 0.48, 0.016, 48),
+    new THREE.MeshStandardMaterial({ color: 0xdedad0, roughness: 0.85 })
   );
   disk.position.y = -0.01;
   scene.add(disk);
