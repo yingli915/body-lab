@@ -361,11 +361,11 @@ function applyEcorcheStyling() {
     } else {
       if (!entry.ghostMat) {
         entry.ghostMat = entry.origMat.clone();
-        entry.ghostMat.color.setHex(0xf5ebe6);
+        entry.ghostMat.color.setHex(0xe8c8be);
         entry.ghostMat.emissive.setHex(0x000000);
         entry.ghostMat.emissiveIntensity = 0;
         entry.ghostMat.transparent = true;
-        entry.ghostMat.opacity = 0.08;
+        entry.ghostMat.opacity = 0.18;
         entry.ghostMat.depthWrite = false;
         entry.ghostMat.needsUpdate = true;
       }
