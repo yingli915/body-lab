@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="形语 BodyLab">
   <meta name="theme-color" content="#F7F6F3">
-  <title>形语 BodyLab · 3D体态与健身打卡</title>
+  <title>形语 BodyLab · 3D 肌肉与体态评估</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
   <link rel="icon" type="image/png" href="./icon-180.png">
@@ -26,39 +26,46 @@
     <header class="app-header">
       <div class="header-row">
         <div>
-          <p class="eyebrow">BODYLAB V2 · 3D 建模与定制训练</p>
+          <p class="eyebrow">BODYLAB V3 · 3D 肌肉状态 & 体态力线</p>
           <h1 class="app-title">形语 BodyLab</h1>
         </div>
-        <div class="privacy-pill" title="照片与3D扫描仅保存在本机">🔒 仅存本机</div>
+        <div class="privacy-pill">🔒 仅存本机</div>
       </div>
     </header>
 
     <main class="main-content">
-      <!-- TAB 1: 3D DIGITAL TWIN MODEL -->
-      <section id="view-model3d" class="tab-view active" aria-label="3D体态模型">
+      <!-- TAB 1: 3D ANATOMICAL MUSCLE MODEL -->
+      <section id="view-model3d" class="tab-view active" aria-label="3D肌肉模型">
         <div class="viewer-card">
           <div class="viewer-topbar">
             <div class="seg-control" id="modelSourceSeg">
-              <button type="button" class="seg-btn active" data-src="parametric">数字孪生人台</button>
+              <button type="button" class="seg-btn active" data-src="muscle">3D 肌肉评估图</button>
               <button type="button" class="seg-btn" data-src="scan">我的 GLB 扫描</button>
             </div>
-            <button type="button" class="mini-pill" id="resetCamBtn">回正视角</button>
+            <button type="button" class="mini-pill" id="resetCamBtn">回正</button>
+          </div>
+
+          <!-- Legend Bar -->
+          <div class="muscle-legend" id="muscleLegend">
+            <span class="leg-item"><i style="background:#E05252"></i>过紧需拉伸</span>
+            <span class="leg-item"><i style="background:#F0A830"></i>重点强化唤醒</span>
+            <span class="leg-item"><i style="background:#36B37E"></i>状态优秀</span>
           </div>
 
           <div class="canvas-stage" id="threeStage">
-            <div class="stage-overlay-hint" id="stageHint">单指拖动 360° 旋转 · 双指缩放</div>
+            <div class="stage-overlay-hint" id="stageHint">点击任意肌肉看诊断 · 单指拖动旋转</div>
             <div class="scan-empty hidden" id="scanEmptyOverlay">
               <p>还没有导入你的真人 3D 扫描文件</p>
-              <p class="scan-sub">文件仅保存在你手机本地浏览器，绝不上传云端</p>
-              <button type="button" class="primary-btn" id="importGlbBtnOverlay">导入 Polycam .glb 文件</button>
+              <p class="scan-sub">文件仅保存在你手机本地，绝不上传云端</p>
+              <button type="button" class="primary-btn" id="importGlbBtnOverlay">导入 Polycam .glb</button>
             </div>
           </div>
 
-          <div class="viewer-controls" id="parametricControls">
+          <div class="viewer-controls" id="muscleControls">
             <div class="mode-row">
               <button type="button" class="mode-chip active" data-pose="current">当前体态</button>
-              <button type="button" class="mode-chip" data-pose="target">4周目标体态 ✨</button>
-              <button type="button" class="mode-chip" id="toggleMusclesBtn">高亮重点肌群</button>
+              <button type="button" class="mode-chip" data-pose="target">4周目标 ✨</button>
+              <button type="button" class="mode-chip active" id="togglePlumbBtn">体态力线</button>
             </div>
             <div class="cam-row">
               <button type="button" class="cam-btn" data-cam="front">正面</button>
@@ -71,40 +78,32 @@
           <div class="viewer-controls hidden" id="scanControls">
             <div class="btn-row-even">
               <button type="button" class="primary-btn" id="importGlbBtn">导入 / 更换 .glb</button>
-              <button type="button" class="secondary-btn" id="removeGlbBtn">清除本机扫描</button>
+              <button type="button" class="secondary-btn" id="removeGlbBtn">清除扫描</button>
             </div>
-            <p class="micro-hint" id="scanFileMeta">支持 Polycam 导出的 .glb 文件（仅存在本机 IndexedDB）</p>
+            <p class="micro-hint" id="scanFileMeta">支持 Polycam 导出的 .glb（仅存本机 IndexedDB）</p>
           </div>
         </div>
 
+        <!-- Selected Muscle Diagnosis Inspector -->
+        <div class="card inspector-card" id="muscleInspector">
+          <div class="inspector-top">
+            <div>
+              <span class="status-pill warn" id="insBadge">🟡 重点强化唤醒</span>
+              <h2 id="insTitle">中下斜方肌 & 菱形肌</h2>
+            </div>
+            <button type="button" class="go-train-btn" id="insTrainBtn">去练它 →</button>
+          </div>
+          <p class="ins-basis" id="insBasis"></p>
+          <div class="ins-rx" id="insRx"></div>
+        </div>
+
+        <!-- Quick Tap Muscle Directory -->
         <div class="card">
           <div class="card-head">
-            <h2>你的体态建模结论</h2>
-            <span class="sub-hint">2026/12/30 评估</span>
+            <h2>全肌群状态一览（点击定位）</h2>
+            <span class="sub-hint">10 大核心肌群</span>
           </div>
-          <div class="diag-list">
-            <div class="diag-item good">
-              <span class="diag-badge">优势</span>
-              <div>
-                <strong>比例纤细笔直 · 髋踝活动度极佳</strong>
-                <p>BMI 18.8，双腿直、无骨盆前倾、无塌腰；全脚掌贴地轻松深蹲到底，不需要节食减重。</p>
-              </div>
-            </div>
-            <div class="diag-item focus">
-              <span class="diag-badge">精雕 1</span>
-              <div>
-                <strong>轻度头前引 + 轻微圆肩</strong>
-                <p>W 字下拉时中下斜方肌/菱形肌发力偏弱；练开胸前+沉肩夹背，侧面气质提升最快。</p>
-              </div>
-            </div>
-            <div class="diag-item focus">
-              <span class="diag-badge">精雕 2</span>
-              <div>
-                <strong>臀上缘饱满度 + 深层核心收腰</strong>
-                <p>抬高臀线视觉重心 + 腹横肌收紧腰围（69→66cm），沙漏曲线拉满。</p>
-              </div>
-            </div>
-          </div>
+          <div class="muscle-pills" id="muscleDirectory"></div>
         </div>
       </section>
 
@@ -118,9 +117,9 @@
           </div>
           <div class="metric-sep"></div>
           <div class="metric-col">
-            <span class="metric-label">当前目标</span>
+            <span class="metric-label">每周节奏</span>
             <span class="metric-val">3–4次</span>
-            <span class="metric-tag">每周 · 25–35分</span>
+            <span class="metric-tag">每次 25–35分</span>
           </div>
           <div class="metric-sep"></div>
           <div class="metric-col">
@@ -154,7 +153,7 @@
       <section id="view-profile" class="tab-view" aria-label="围度与记录">
         <div class="card">
           <div class="card-head">
-            <h2>围度追踪（实时同步 3D 人台）</h2>
+            <h2>围度追踪（实时同步 3D 模型）</h2>
             <span class="sub-hint" id="profileMetricsMini">BMI 18.8 · WHR 0.75</span>
           </div>
           <div class="input-grid">
@@ -176,7 +175,7 @@
             </label>
             <label class="field">
               <span>肩宽 (cm)</span>
-              <input type="number" step="0.1" id="f-shoulder" data-field="shoulder" placeholder="选填">
+              <input type="number" step="0.1" id="f-shoulder" data-field="shoulder" placeholder="39">
             </label>
             <label class="field">
               <span>大腿根围 (cm)</span>
@@ -185,7 +184,7 @@
           </div>
           <div class="btn-row-even" style="margin-top:12px;">
             <button type="button" class="secondary-btn" id="saveSnapshotBtn">记录今日围度快照</button>
-            <button type="button" class="secondary-btn" id="copySummaryBtn">复制数据卡给 Karen</button>
+            <button type="button" class="secondary-btn" id="copySummaryBtn">复制进度给 Karen</button>
           </div>
           <div id="snapshotHistory" class="snapshot-list"></div>
         </div>
@@ -202,7 +201,7 @@
           <div class="card-head">
             <h2>本机隐私管理</h2>
           </div>
-          <p class="hint-text">你的照片和 Polycam `.glb` 仅存在本机 IndexedDB，不上传任何服务器。</p>
+          <p class="hint-text">你的照片和 Polycam `.glb` 仅存在本机 IndexedDB，绝不上传云端。</p>
           <button type="button" class="danger-btn full-btn" id="clearAllBtn">清空本机所有照片与扫描</button>
         </div>
       </section>
@@ -210,8 +209,8 @@
 
     <nav class="tab-bar" aria-label="主导航">
       <button class="tab-item active" data-tab="model3d" type="button">
-        <span class="tab-icon">🧊</span>
-        <span class="tab-label">3D模型</span>
+        <span class="tab-icon">🧬</span>
+        <span class="tab-label">3D肌肉</span>
       </button>
       <button class="tab-item" data-tab="workout" type="button">
         <span class="tab-icon">💪</span>

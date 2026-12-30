@@ -1,4 +1,4 @@
-const CACHE_NAME = 'body-lab-v2';
+const CACHE_NAME = 'body-lab-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -25,16 +25,14 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
+  // Network-first so iOS PWA always receives the latest version immediately when online
   event.respondWith(
-    caches.match(event.request).then(cached => {
-      const network = fetch(event.request).then(resp => {
-        if (resp && resp.status === 200 && resp.type === 'basic') {
-          const clone = resp.clone();
-          caches.open(CACHE_NAME).then(c => c.put(event.request, clone));
-        }
-        return resp;
-      }).catch(() => cached);
-      return cached || network;
-    })
+    fetch(event.request).then(resp => {
+      if (resp && resp.status === 200 && resp.type === 'basic') {
+        const clone = resp.clone();
+        caches.open(CACHE_NAME).then(c => c.put(event.request, clone));
+      }
+      return resp;
+    }).catch(() => caches.match(event.request))
   );
 });
