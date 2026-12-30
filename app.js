@@ -2,120 +2,82 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-const STORAGE_KEY = 'bodylab_v2_state';
+const STORAGE_KEY = 'bodylab_v4_state';
 const DB_NAME = 'bodylab_photos_db';
 const STORE_NAME = 'photos';
 const GLB_KEY = '__user_scan_glb__';
+const DEFAULT_GLB_URL = './ying-body-clean.glb';
 
-// 10 Anatomical Muscle Groups mapped to Ying's 2026-12-30 Static + Dynamic Assessment
+// 10 Anatomical Muscle Zones mapped onto Ying's real 163cm 3D body coordinates
+// Normalized height yFrac = y / 1.63; z > 0 = front, z < 0 = back (after yaw alignment)
 const MUSCLE_DATA = [
   {
-    id: 'mid-traps',
-    name: '中下斜方肌 & 菱形肌',
-    state: 'warn',
-    color: 0xF0A830,
-    badge: '🟡 重点强化唤醒',
-    cam: 'back',
-    dayId: 'dayA',
+    id: 'mid-traps', name: '中下斜方肌 & 菱形肌', state: 'warn', color: 0xF0A830,
+    badge: '🟡 重点强化唤醒', cam: 'back', dayId: 'dayA',
+    match: (yf, x, z) => yf >= 0.67 && yf <= 0.83 && z < -0.01 && Math.abs(x) < 0.14,
     basis: '体测依据：你的背面 W 字下拉截图中，双肘偏外、肩胛骨向脊柱后下方夹紧幅度偏弱；与侧面轻度圆肩完全对应。',
     rx: '处方（Day A）：俯卧 Y-T-W 激活 + 弹力带面拉 + 俯身划船（先沉肩再夹背，顶峰停顿 2 秒）。'
   },
   {
-    id: 'pecs',
-    name: '胸大肌 / 胸小肌',
-    state: 'tight',
-    color: 0xE05252,
-    badge: '🔴 过紧需放松拉伸',
-    cam: 'front',
-    dayId: 'dayA',
+    id: 'pecs', name: '胸大肌 / 胸小肌', state: 'tight', color: 0xE05252,
+    badge: '🔴 过紧需放松拉伸', cam: 'front', dayId: 'dayA',
+    match: (yf, x, z) => yf >= 0.70 && yf <= 0.82 && z >= 0.01 && Math.abs(x) < 0.16,
     basis: '体测依据：侧面自然站姿显示肩峰略微前扣、手背偏向前方，属于长期看电脑引起的胸前肌群紧张缩短。',
     rx: '处方（Day A）：门框胸肌拉伸 40 秒×2 组 + 靠墙天使打开胸廓，把肩头自然拉回中立位。'
   },
   {
-    id: 'neck',
-    name: '胸锁乳突肌 / 颈前',
-    state: 'tight',
-    color: 0xE05252,
-    badge: '🔴 过紧需放松回正',
-    cam: 'side',
-    dayId: 'dayA',
+    id: 'neck', name: '胸锁乳突肌 / 颈前', state: 'tight', color: 0xE05252,
+    badge: '🔴 过紧需放松回正', cam: 'side', dayId: 'dayA',
+    match: (yf, x, z) => yf > 0.83 && yf <= 0.91 && Math.abs(x) < 0.09,
     basis: '体测依据：右侧面铅垂力线显示耳垂略在肩峰前方（轻度头前引），久坐看屏幕时颈前过紧、深层颈屈肌偏弱。',
     rx: '处方（Day A）：每天靠墙收下巴（Chin Tuck）15 次 + 拉伸斜角肌，侧面颈部线条立变修长。'
   },
   {
-    id: 'rear-delts',
-    name: '三角肌后束',
-    state: 'warn',
-    color: 0xF0A830,
-    badge: '🟡 重点强化开肩',
-    cam: 'back',
-    dayId: 'dayA',
+    id: 'rear-delts', name: '三角肌后束', state: 'warn', color: 0xF0A830,
+    badge: '🟡 重点强化开肩', cam: 'back', dayId: 'dayA',
+    match: (yf, x, z) => yf >= 0.72 && yf <= 0.84 && Math.abs(x) >= 0.14 && Math.abs(x) < 0.28 && z <= 0.02,
     basis: '体测依据：你天生肩宽舒展、没明显斜方肌代偿耸肩，但肩后束薄弱导致肩头轻微前扣。',
     rx: '处方（Day A）：弹力带面拉（拉向眉心并外旋），3–4 周就能雕出立体直角肩和薄背感。'
   },
   {
-    id: 'upper-glutes',
-    name: '臀大肌上部 & 臀中肌',
-    state: 'warn',
-    color: 0xF0A830,
-    badge: '🟡 重点强化提臀',
-    cam: 'back',
-    dayId: 'dayB',
+    id: 'upper-glutes', name: '臀大肌上部 & 臀中肌', state: 'warn', color: 0xF0A830,
+    badge: '🟡 重点强化提臀', cam: 'back', dayId: 'dayB',
+    match: (yf, x, z) => yf >= 0.46 && yf <= 0.60 && z < 0.01 && Math.abs(x) < 0.22,
     basis: '体测依据：臀围 92cm 底子很好，但背面看臀上缘和外侧饱满度还有很大空间，抬高臀线视觉重心最显腿长。',
     rx: '处方（Day B）：蚌式开合 + 负重臀桥（顶峰停顿 2 秒）+ 提臀版保加利亚蹲 + 罗马尼亚硬拉。'
   },
   {
-    id: 'core',
-    name: '深层腹横肌（核心）',
-    state: 'warn',
-    color: 0xF0A830,
-    badge: '🟡 重点强化收腰',
-    cam: 'front',
-    dayId: 'dayC',
-    basis: '体测依据：腹部已很平整无假性小腹，但想在不节食掉体重的前提下把腰围从 69 收紧到 65–66cm，需强化深层“天然束腰”腹横肌。',
+    id: 'core', name: '深层腹横肌（核心）', state: 'warn', color: 0xF0A830,
+    badge: '🟡 重点强化收腰', cam: 'front', dayId: 'dayC',
+    match: (yf, x, z) => yf >= 0.58 && yf < 0.70 && z >= 0.0 && Math.abs(x) < 0.17,
+    basis: '体测依据：腹部已很平整无假性小腹，但想在不节食掉体重的前提下把腰围从 69 收紧到 65–66cm，需强化深层腹横肌。',
     rx: '处方（Day C）：死虫式（下背贴垫）+ 沉肩平板支撑 + 侧平板支撑雕腰线。'
   },
   {
-    id: 'lower-back',
-    name: '竖脊肌 / 腰椎稳定',
-    state: 'good',
-    color: 0x36B37E,
-    badge: '🟢 状态优秀',
-    cam: 'side',
-    dayId: 'dayC',
+    id: 'lower-back', name: '竖脊肌 / 腰椎稳定', state: 'good', color: 0x36B37E,
+    badge: '🟢 状态优秀', cam: 'side', dayId: 'dayC',
+    match: (yf, x, z) => yf > 0.60 && yf < 0.67 && z < 0.0 && Math.abs(x) < 0.16,
     basis: '体测依据：侧面站姿无骨盆前倾、无塌腰；深蹲底部腰椎控制稳健，无明显屁股眨眼。',
-    rx: '维持建议：用鸟狗式 + 胸椎旋转保持灵活与稳定即可，避免过度仰卧起坐伤腰。'
+    rx: '维持建议：用鸟狗式 + 胸椎旋转保持灵活与稳定即可。'
   },
   {
-    id: 'quads',
-    name: '股四头肌（大腿前侧）',
-    state: 'good',
-    color: 0x36B37E,
-    badge: '🟢 状态优秀',
-    cam: 'front',
-    dayId: 'dayB',
+    id: 'quads', name: '股四头肌（大腿前侧）', state: 'good', color: 0x36B37E,
+    badge: '🟢 状态优秀', cam: 'front', dayId: 'dayB',
+    match: (yf, x, z) => yf >= 0.28 && yf < 0.48 && z >= 0.0,
     basis: '体测依据：正面站姿双腿笔直对称、无 X/O 型腿，大腿前侧线条紧实不粗壮。',
     rx: '维持建议：练臀时脚跟发力、身体微前倾，避免代偿把股四头肌练粗。'
   },
   {
-    id: 'hamstrings',
-    name: '腘绳肌（大腿后侧）',
-    state: 'good',
-    color: 0x36B37E,
-    badge: '🟢 状态优秀',
-    cam: 'back',
-    dayId: 'dayB',
+    id: 'hamstrings', name: '腘绳肌（大腿后侧）', state: 'good', color: 0x36B37E,
+    badge: '🟢 状态优秀', cam: 'back', dayId: 'dayB',
+    match: (yf, x, z) => yf >= 0.28 && yf < 0.46 && z < 0.0,
     basis: '体测依据：全蹲动作柔韧性很好，大腿后侧线条流畅紧致。',
     rx: '提升建议：配合罗马尼亚硬拉强化臀腿交界线，让下臀线更清晰上翘。'
   },
   {
-    id: 'calves',
-    name: '小腿三头肌 & 踝关节',
-    state: 'good',
-    color: 0x36B37E,
-    badge: '🟢 状态优秀',
-    cam: 'side',
-    dayId: 'dayB',
+    id: 'calves', name: '小腿三头肌 & 踝关节', state: 'good', color: 0x36B37E,
+    badge: '🟢 状态优秀', cam: 'side', dayId: 'dayB',
+    match: (yf) => yf >= 0.04 && yf < 0.28,
     basis: '体测依据：深蹲全脚掌贴地、脚跟完全不离地，踝背屈活动度远超一般久坐人群，且小腿修长笔直。',
     rx: '维持建议：正式训练时赤脚或穿平底鞋（别穿拖鞋），继续保持优秀发力链！'
   }
@@ -158,6 +120,8 @@ const DEFAULT_STATE = {
   profile: { height: '163', weight: '50', waist: '69', hip: '92', shoulder: '39', thigh: '' },
   snapshots: [{ date: '2026-12-30', weight: '50', waist: '69', hip: '92' }],
   activeDay: 'dayA',
+  yawDeg: 0,
+  heatOpacity: 0.55,
   workoutChecks: {},
   completedSessions: []
 };
@@ -186,21 +150,16 @@ let state = loadState();
 let photoUrls = {};
 function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {} }
 
-// IndexedDB
 function openDb() {
   return new Promise((res, rej) => {
     const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = () => {
-      if (!req.result.objectStoreNames.contains(STORE_NAME)) req.result.createObjectStore(STORE_NAME);
-    };
+    req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains(STORE_NAME)) req.result.createObjectStore(STORE_NAME); };
     req.onsuccess = () => res(req.result);
     req.onerror = () => rej(req.error);
   });
 }
 async function dbPut(k, v) { const db = await openDb(); return new Promise((r, j) => { const tx = db.transaction(STORE_NAME, 'readwrite'); tx.objectStore(STORE_NAME).put(v, k); tx.oncomplete = r; tx.onerror = () => j(tx.error); }); }
 async function dbGet(k) { const db = await openDb(); return new Promise((r, j) => { const tx = db.transaction(STORE_NAME, 'readonly'); const q = tx.objectStore(STORE_NAME).get(k); q.onsuccess = () => r(q.result); q.onerror = () => j(q.error); }); }
-async function dbDelete(k) { const db = await openDb(); return new Promise((r, j) => { const tx = db.transaction(STORE_NAME, 'readwrite'); tx.objectStore(STORE_NAME).delete(k); tx.oncomplete = r; tx.onerror = () => j(tx.error); }); }
-async function dbClear() { const db = await openDb(); return new Promise((r, j) => { const tx = db.transaction(STORE_NAME, 'readwrite'); tx.objectStore(STORE_NAME).clear(); tx.oncomplete = r; tx.onerror = () => j(tx.error); }); }
 
 let toastTimer = null;
 function showToast(msg) {
@@ -211,84 +170,217 @@ function showToast(msg) {
   toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
 }
 
-// ================= THREE.JS ANATOMICAL MUSCLE MODEL =================
+// ================= THREE.JS REAL 3D BODY + SURFACE MUSCLE HEATMAP =================
 let scene, camera, renderer, controls;
-let muscleRoot = null;
+let bodyPivot = null;      // rotated by yawDeg
+let realBodyMesh = null;   // Ying's textured real scan
+let heatmapMesh = null;    // Cloned real mesh with per-vertex muscle heatmap colors!
 let plumbGroup = null;
-let scanGroup = null;
-let muscleMeshes = []; // [{ mesh, muscleId, baseColor }]
 let selectedMuscleId = 'mid-traps';
-let currentSource = 'muscle';
-let currentPose = 'current';
+let viewMode = 'heatmap';  // 'heatmap' | 'real'
 let showPlumb = true;
 
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let downPos = { x: 0, y: 0 };
 
+function classifyPointToMuscle(yf, x, z) {
+  for (const m of MUSCLE_DATA) {
+    if (m.match(yf, x, z)) return m;
+  }
+  return null;
+}
+
+function paintHeatmapColors() {
+  if (!heatmapMesh) return;
+  const geom = heatmapMesh.geometry;
+  const pos = geom.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const yawRad = (state.yawDeg || 0) * Math.PI / 180;
+  const cosY = Math.cos(yawRad), sinY = Math.sin(yawRad);
+  const H = 1.63;
+  const tmpCol = new THREE.Color();
+
+  for (let i = 0; i < pos.count; i++) {
+    const lx = pos.getX(i), ly = pos.getY(i), lz = pos.getZ(i);
+    // Apply yaw rotation so front/back classification aligns with user's yaw slider
+    const wx = lx * cosY + lz * sinY;
+    const wz = -lx * sinY + lz * cosY;
+    const yf = ly / H;
+    const m = classifyPointToMuscle(yf, wx, wz);
+    if (m) {
+      tmpCol.setHex(m.color);
+      if (m.id === selectedMuscleId) {
+        // Brighten selected muscle zone on her real 3D body!
+        tmpCol.lerp(new THREE.Color(0xffffff), 0.35);
+      }
+      colors[i * 3] = tmpCol.r;
+      colors[i * 3 + 1] = tmpCol.g;
+      colors[i * 3 + 2] = tmpCol.b;
+    } else {
+      // Neutral subtle slate on head/arms/unclassified areas
+      colors[i * 3] = 0.25;
+      colors[i * 3 + 1] = 0.30;
+      colors[i * 3 + 2] = 0.34;
+    }
+  }
+  geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geom.attributes.color.needsUpdate = true;
+}
+
+function buildPlumbLine() {
+  if (plumbGroup) scene.remove(plumbGroup);
+  plumbGroup = new THREE.Group();
+  const H = 1.63;
+  const px = 0.34;
+  // Ideal vertical cyan plumb line
+  plumbGroup.add(new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(px, 0.02, 0), new THREE.Vector3(px, H, 0)]),
+    new THREE.LineBasicMaterial({ color: 0x4CC9B0, transparent: true, opacity: 0.78 })
+  ));
+  // 5 Anatomical reference dots (Ear, Shoulder, Hip, Knee, Ankle)
+  const pts = [
+    new THREE.Vector3(px, H * 0.92, 0.032),
+    new THREE.Vector3(px, H * 0.80, 0.018),
+    new THREE.Vector3(px, H * 0.52, 0.0),
+    new THREE.Vector3(px, H * 0.27, 0.0),
+    new THREE.Vector3(px, H * 0.04, 0.0)
+  ];
+  plumbGroup.add(new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(pts),
+    new THREE.LineBasicMaterial({ color: 0xF0A830 })
+  ));
+  pts.forEach((p, idx) => {
+    const dot = new THREE.Mesh(
+      new THREE.SphereGeometry(0.014, 14, 12),
+      new THREE.MeshBasicMaterial({ color: idx < 2 ? 0xE05252 : 0x36B37E })
+    );
+    dot.position.copy(p);
+    plumbGroup.add(dot);
+  });
+  plumbGroup.visible = showPlumb;
+  scene.add(plumbGroup);
+}
+
+function mountLoadedGltf(gltf) {
+  if (bodyPivot) { scene.remove(bodyPivot); bodyPivot = null; }
+  bodyPivot = new THREE.Group();
+
+  const root = gltf.scene;
+  // Normalize to 1.63m standing on y=0
+  const box = new THREE.Box3().setFromObject(root);
+  const size = new THREE.Vector3(), center = new THREE.Vector3();
+  box.getSize(size); box.getCenter(center);
+  const scale = size.y > 0.05 ? (1.63 / size.y) : 1;
+  root.scale.setScalar(scale);
+  root.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+  root.updateMatrixWorld(true);
+
+  realBodyMesh = null;
+  root.traverse(obj => {
+    if (obj.isMesh && !realBodyMesh) {
+      realBodyMesh = obj;
+      if (obj.material) {
+        obj.material.roughness = 0.72;
+        obj.material.metalness = 0.02;
+      }
+    }
+  });
+  bodyPivot.add(root);
+
+  // Build direct surface muscle-heatmap overlay cloned from HER REAL 3D BODY geometry!
+  if (realBodyMesh) {
+    const overlayGeo = realBodyMesh.geometry.clone();
+    overlayGeo.applyMatrix4(realBodyMesh.matrixWorld);
+    overlayGeo.computeVertexNormals();
+    // Offset slightly outward along normals (4mm) so heatmap hugs her real body without z-fighting
+    const pos = overlayGeo.attributes.position;
+    const norm = overlayGeo.attributes.normal;
+    for (let i = 0; i < pos.count; i++) {
+      pos.setXYZ(i, pos.getX(i) + norm.getX(i) * 0.004, pos.getY(i) + norm.getY(i) * 0.004, pos.getZ(i) + norm.getZ(i) * 0.004);
+    }
+    const overlayMat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.45,
+      metalness: 0.05,
+      transparent: true,
+      opacity: state.heatOpacity,
+      depthWrite: false
+    });
+    heatmapMesh = new THREE.Mesh(overlayGeo, overlayMat);
+    heatmapMesh.visible = viewMode === 'heatmap';
+    bodyPivot.add(heatmapMesh);
+    paintHeatmapColors();
+  }
+
+  bodyPivot.rotation.y = (state.yawDeg || 0) * Math.PI / 180;
+  scene.add(bodyPivot);
+  document.getElementById('stageHint').textContent = '直接点你的 3D 身体任意部位看肌肉诊断 · 单指拖动旋转';
+}
+
+async function loadGlbFromBuffer(arrayBuf) {
+  return new Promise((resolve, reject) => {
+    new GLTFLoader().parse(arrayBuf, '', gltf => {
+      mountLoadedGltf(gltf);
+      resolve();
+    }, reject);
+  });
+}
+
 function initThree() {
   const stage = document.getElementById('threeStage');
-  const w = stage.clientWidth || 360;
-  const h = stage.clientHeight || 390;
+  const w = stage.clientWidth || 360, h = stage.clientHeight || 390;
 
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(36, w / h, 0.05, 50);
-  camera.position.set(1.25, 1.15, 2.35);
+  camera.position.set(1.15, 1.12, 2.35);
 
   renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setSize(w, h);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.18;
+  renderer.toneMappingExposure = 1.22;
   stage.insertBefore(renderer.domElement, stage.firstChild);
 
   controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
-  controls.target.set(0, 0.88, 0);
-  controls.minDistance = 0.85;
+  controls.target.set(0, 0.86, 0);
+  controls.minDistance = 0.7;
   controls.maxDistance = 5.0;
 
-  scene.add(new THREE.HemisphereLight(0xeef6ff, 0x262d33, 1.1));
-  const key = new THREE.DirectionalLight(0xffffff, 1.45);
-  key.position.set(2.5, 3.8, 3.0);
+  // Bright, even studio lighting so real scan texture looks crisp & natural
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x444b52, 1.35));
+  const key = new THREE.DirectionalLight(0xffffff, 1.25);
+  key.position.set(2.5, 3.5, 3.0);
   scene.add(key);
-  const backRim = new THREE.DirectionalLight(0x8bc2d9, 0.95);
-  backRim.position.set(-2.5, 2.5, -2.8);
-  scene.add(backRim);
+  const fill = new THREE.DirectionalLight(0xdceeff, 0.85);
+  fill.position.set(-2.5, 2.0, -2.5);
+  scene.add(fill);
 
   // Pedestal
   const disk = new THREE.Mesh(
     new THREE.CylinderGeometry(0.46, 0.48, 0.02, 48),
-    new THREE.MeshStandardMaterial({ color: 0x22292d, roughness: 0.75, metalness: 0.15 })
+    new THREE.MeshStandardMaterial({ color: 0x22292d, roughness: 0.75 })
   );
   disk.position.y = -0.01;
   scene.add(disk);
 
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.43, 0.455, 48),
-    new THREE.MeshBasicMaterial({ color: 0x4cc9b0, side: THREE.DoubleSide, transparent: true, opacity: 0.4 })
-  );
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.002;
-  scene.add(ring);
+  buildPlumbLine();
 
-  buildAnatomicalModel();
-
-  // Tap-to-select muscle (distinguish tap vs drag)
-  renderer.domElement.addEventListener('pointerdown', e => {
-    downPos = { x: e.clientX, y: e.clientY };
-  });
+  // Direct tap-on-real-body raycasting!
+  renderer.domElement.addEventListener('pointerdown', e => { downPos = { x: e.clientX, y: e.clientY }; });
   renderer.domElement.addEventListener('pointerup', e => {
-    if (currentSource !== 'muscle') return;
-    if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 8) return;
+    if (!bodyPivot || Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 8) return;
     const rect = renderer.domElement.getBoundingClientRect();
     pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
-    const hits = raycaster.intersectObjects(muscleMeshes.map(m => m.mesh), false);
+    const targets = [realBodyMesh, heatmapMesh].filter(Boolean);
+    const hits = raycaster.intersectObjects(targets, false);
     if (hits.length > 0) {
-      const mId = hits[0].object.userData.muscleId;
-      if (mId) selectMuscle(mId, false);
+      const p = hits[0].point; // world space (already includes yaw!)
+      const m = classifyPointToMuscle(p.y / 1.63, p.x, p.z);
+      if (m) selectMuscle(m.id, false);
     }
   });
 
@@ -301,251 +393,11 @@ function initThree() {
     }
   });
 
-  const clock = new THREE.Clock();
   (function animate() {
     requestAnimationFrame(animate);
-    const t = clock.getElapsedTime();
-    // Subtle breathing pulse on selected muscle
-    for (const item of muscleMeshes) {
-      if (item.muscleId === selectedMuscleId) {
-        item.mesh.material.emissiveIntensity = 0.45 + 0.25 * Math.sin(t * 4.0);
-      } else {
-        item.mesh.material.emissiveIntensity = 0.14;
-      }
-    }
     controls.update();
     renderer.render(scene, camera);
   })();
-}
-
-function buildAnatomicalModel() {
-  if (muscleRoot) { scene.remove(muscleRoot); muscleRoot = null; }
-  if (plumbGroup) { scene.remove(plumbGroup); plumbGroup = null; }
-  muscleMeshes = [];
-  muscleRoot = new THREE.Group();
-  plumbGroup = new THREE.Group();
-
-  const H = (parseFloat(state.profile.height) || 163) / 100;
-  const waistCm = parseFloat(state.profile.waist) || 69;
-  const hipCm = parseFloat(state.profile.hip) || 92;
-  const shoulderCm = parseFloat(state.profile.shoulder) || 39;
-  const isTarget = currentPose === 'target';
-
-  const effWaist = (isTarget ? Math.max(62, waistCm - 3) : waistCm) / 100;
-  const effHip = (isTarget ? hipCm + 1.5 : hipCm) / 100;
-  const headFwd = isTarget ? 0.004 : 0.036;
-  const shFwd = isTarget ? -0.004 : 0.022;
-  const gluteBoost = isTarget ? 0.022 : 0.0;
-
-  const waistRx = effWaist / (2 * Math.PI) * 1.15;
-  const waistRz = effWaist / (2 * Math.PI) * 0.85;
-  const hipRx = effHip / (2 * Math.PI) * 1.16;
-  const hipRz = effHip / (2 * Math.PI) * 0.86;
-  const shRx = shoulderCm / 200;
-
-  // Translucent anatomical body shell (so muscles pop clearly inside/on surface!)
-  const shellMat = new THREE.MeshPhysicalMaterial({
-    color: 0x9eb2bf, roughness: 0.45, metalness: 0.05,
-    transparent: true, opacity: 0.22, depthWrite: false
-  });
-  const spineMat = new THREE.MeshStandardMaterial({ color: 0xd8e0e6, roughness: 0.6, transparent: true, opacity: 0.45 });
-
-  function makeLoft(slices, segs, mat) {
-    const pos = [], idx = [];
-    for (let i = 0; i < slices.length; i++) {
-      const [yf, rx, rz, zOff] = slices[i];
-      const y = yf * H;
-      for (let j = 0; j < segs; j++) {
-        const a = (j / segs) * Math.PI * 2;
-        pos.push(Math.cos(a) * rx, y, Math.sin(a) * rz + zOff);
-      }
-    }
-    for (let i = 0; i < slices.length - 1; i++) {
-      for (let j = 0; j < segs; j++) {
-        const jn = (j + 1) % segs;
-        const a = i * segs + j, b = i * segs + jn, c = (i + 1) * segs + j, d = (i + 1) * segs + jn;
-        idx.push(a, c, b, b, c, d);
-      }
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setIndex(idx);
-    g.computeVertexNormals();
-    return new THREE.Mesh(g, mat);
-  }
-
-  // Body shell (torso + head + limbs)
-  const shellSlices = [
-    [0.48, hipRx * 0.90, hipRz * 0.88, -0.004],
-    [0.52, hipRx,        hipRz + gluteBoost * 0.4, -0.014 - gluteBoost * 0.4],
-    [0.58, hipRx * 0.92, hipRz * 0.90 + gluteBoost * 0.5, -0.010 - gluteBoost * 0.5],
-    [0.65, waistRx,      waistRz, 0.002],
-    [0.73, waistRx * 1.15, waistRz * 1.10, 0.010],
-    [0.80, shRx * 0.88,  0.090, shFwd * 0.5],
-    [0.84, 0.052,        0.052, headFwd * 0.6]
-  ];
-  muscleRoot.add(makeLoft(shellSlices, 32, shellMat));
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.084, 24, 20), shellMat);
-  head.scale.set(0.86, 1.12, 0.96);
-  head.position.set(0, H * 0.935, headFwd);
-  muscleRoot.add(head);
-
-  const neckShell = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, H * 0.06, 20), shellMat);
-  neckShell.position.set(0, H * 0.865, headFwd * 0.78);
-  neckShell.rotation.x = headFwd * 3.8;
-  muscleRoot.add(neckShell);
-
-  // Subtle spine column inside torso
-  const spine = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, H * 0.34, 12), spineMat);
-  spine.position.set(0, H * 0.68, -0.042);
-  muscleRoot.add(spine);
-
-  [-1, 1].forEach(side => {
-    const lx = side * hipRx * 0.46;
-    const thighS = new THREE.Mesh(new THREE.CapsuleGeometry(0.060, H * 0.19, 10, 16), shellMat);
-    thighS.position.set(lx, H * 0.38, 0);
-    muscleRoot.add(thighS);
-    const shinS = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, H * 0.21, 10, 16), shellMat);
-    shinS.position.set(lx * 0.96, H * 0.145, -0.004);
-    muscleRoot.add(shinS);
-    const armU = new THREE.Mesh(new THREE.CapsuleGeometry(0.034, H * 0.15, 8, 14), shellMat);
-    armU.position.set(side * shRx * 0.96, H * 0.72, shFwd);
-    armU.rotation.z = side * 0.16;
-    muscleRoot.add(armU);
-    const armF = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, H * 0.15, 8, 14), shellMat);
-    armF.position.set(side * shRx * 1.14, H * 0.56, shFwd + 0.015);
-    armF.rotation.z = side * 0.10;
-    muscleRoot.add(armF);
-  });
-
-  // Helper to add sculpted anatomical muscle belly
-  function addMuscle(muscleId, geo, pos, scale = [1,1,1], rot = [0,0,0]) {
-    const info = MUSCLE_DATA.find(m => m.id === muscleId);
-    // In target mode, warn/tight muscles subtly shift toward healthier tone
-    const col = isTarget && info.state !== 'good' ? 0x52C99A : info.color;
-    const mat = new THREE.MeshStandardMaterial({
-      color: col, emissive: col, emissiveIntensity: 0.14,
-      roughness: 0.36, metalness: 0.08
-    });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(...pos);
-    mesh.scale.set(...scale);
-    mesh.rotation.set(...rot);
-    mesh.userData.muscleId = muscleId;
-    muscleRoot.add(mesh);
-    muscleMeshes.push({ mesh, muscleId, baseColor: col });
-  }
-
-  // 1) Pectoralis Major / Minor (paired chest fans - TIGHT RED)
-  [-1, 1].forEach(s => {
-    addMuscle('pecs', new THREE.SphereGeometry(0.068, 20, 16),
-      [s * 0.072, H * 0.768, 0.068 + shFwd * 0.5], [1.18, 0.76, 0.42], [0.1, -s * 0.28, s * 0.12]);
-  });
-
-  // 2) Sternocleidomastoid / Anterior Neck (paired - TIGHT RED)
-  [-1, 1].forEach(s => {
-    addMuscle('neck', new THREE.CapsuleGeometry(0.014, H * 0.055, 8, 12),
-      [s * 0.026, H * 0.865, 0.018 + headFwd * 0.85], [1, 1, 0.85], [headFwd * 4.5, 0, -s * 0.18]);
-  });
-
-  // 3) Mid & Lower Trapezius + Rhomboids (diamond upper-mid back - WARN AMBER)
-  [-1, 1].forEach(s => {
-    addMuscle('mid-traps', new THREE.SphereGeometry(0.058, 20, 16),
-      [s * 0.055, H * 0.765, -0.062 + shFwd * 0.2], [1.05, 1.38, 0.36], [-0.08, s * 0.22, -s * 0.18]);
-    // Lower trap V-taper
-    addMuscle('mid-traps', new THREE.CapsuleGeometry(0.022, H * 0.07, 8, 12),
-      [s * 0.032, H * 0.705, -0.056], [1.1, 1, 0.55], [0, 0, s * 0.26]);
-  });
-
-  // 4) Rear Deltoids (paired back of shoulders - WARN AMBER)
-  [-1, 1].forEach(s => {
-    addMuscle('rear-delts', new THREE.SphereGeometry(0.044, 18, 14),
-      [s * (shRx * 0.88), H * 0.785, -0.026 + shFwd], [0.95, 1.05, 0.85], [0, 0, s * 0.2]);
-  });
-
-  // 5) Deep Core / Transverse Abdominis & Rectus band (WARN AMBER)
-  [-1, 1].forEach(s => {
-    for (let r = 0; r < 3; r++) {
-      addMuscle('core', new THREE.SphereGeometry(0.032, 16, 12),
-        [s * 0.030, H * (0.615 + r * 0.038), waistRz * 0.82], [0.95, 0.78, 0.45]);
-    }
-    // Side obliques / TVA wrap
-    addMuscle('core', new THREE.CapsuleGeometry(0.022, H * 0.085, 8, 12),
-      [s * (waistRx * 0.84), H * 0.648, 0.012], [0.65, 1.0, 1.15], [0, 0, -s * 0.08]);
-  });
-
-  // 6) Upper Glutes & Glute Medius (paired sculpted glute bellies - WARN AMBER)
-  [-1, 1].forEach(s => {
-    addMuscle('upper-glutes', new THREE.SphereGeometry(0.076, 22, 18),
-      [s * hipRx * 0.46, H * 0.545, -hipRz * 0.72 - gluteBoost * 0.9], [1.05, 1.08, 0.72 + gluteBoost * 4]);
-    addMuscle('upper-glutes', new THREE.SphereGeometry(0.052, 18, 14),
-      [s * hipRx * 0.76, H * 0.568, -hipRz * 0.32 - gluteBoost * 0.4], [0.75, 0.92, 0.82]);
-  });
-
-  // 7) Erector Spinae / Lower Back (paired columns - GOOD GREEN)
-  [-1, 1].forEach(s => {
-    addMuscle('lower-back', new THREE.CapsuleGeometry(0.022, H * 0.09, 8, 12),
-      [s * 0.030, H * 0.635, -waistRz * 0.76], [1.0, 1.0, 0.65]);
-  });
-
-  // 8) Quadriceps (paired front thighs - GOOD GREEN)
-  [-1, 1].forEach(s => {
-    const lx = s * hipRx * 0.46;
-    addMuscle('quads', new THREE.CapsuleGeometry(0.038, H * 0.16, 10, 14),
-      [lx, H * 0.385, 0.022], [1.05, 1.0, 0.85]);
-  });
-
-  // 9) Hamstrings (paired back thighs - GOOD GREEN)
-  [-1, 1].forEach(s => {
-    const lx = s * hipRx * 0.46;
-    addMuscle('hamstrings', new THREE.CapsuleGeometry(0.035, H * 0.155, 10, 14),
-      [lx, H * 0.385, -0.024], [1.0, 1.0, 0.82]);
-  });
-
-  // 10) Calves / Gastrocnemius (paired back lower legs - GOOD GREEN)
-  [-1, 1].forEach(s => {
-    const lx = s * hipRx * 0.44;
-    addMuscle('calves', new THREE.SphereGeometry(0.036, 16, 14),
-      [lx, H * 0.195, -0.022], [0.92, 1.75, 0.85]);
-  });
-
-  // ===== 3D SIDE POSTURE PLUMB LINE (Ear -> Shoulder -> Hip -> Knee -> Ankle) =====
-  const px = shRx + 0.11;
-  // Ideal vertical cyan dashed plumb line
-  const idealPts = [new THREE.Vector3(px, 0.02, 0), new THREE.Vector3(px, H * 0.99, 0)];
-  const idealGeo = new THREE.BufferGeometry().setFromPoints(idealPts);
-  const idealLine = new THREE.Line(idealGeo, new THREE.LineBasicMaterial({ color: 0x4CC9B0, transparent: true, opacity: 0.7 }));
-  plumbGroup.add(idealLine);
-
-  // Actual 5 anatomical landmarks in Z (side profile)
-  const landmarks = [
-    new THREE.Vector3(px, H * 0.925, headFwd),    // Ear
-    new THREE.Vector3(px, H * 0.805, shFwd),      // Shoulder acromion
-    new THREE.Vector3(px, H * 0.525, 0.0),        // Hip trochanter
-    new THREE.Vector3(px, H * 0.275, 0.002),      // Knee
-    new THREE.Vector3(px, H * 0.045, 0.0)         // Ankle malleolus
-  ];
-  const actualLine = new THREE.Line(
-    new THREE.BufferGeometry().setFromPoints(landmarks),
-    new THREE.LineBasicMaterial({ color: isTarget ? 0x36B37E : 0xF0A830 })
-  );
-  plumbGroup.add(actualLine);
-
-  landmarks.forEach((pt, idx) => {
-    const isShifted = !isTarget && (idx === 0 || idx === 1);
-    const dot = new THREE.Mesh(
-      new THREE.SphereGeometry(0.014, 14, 12),
-      new THREE.MeshBasicMaterial({ color: isShifted ? 0xE05252 : 0x36B37E })
-    );
-    dot.position.copy(pt);
-    plumbGroup.add(dot);
-  });
-
-  muscleRoot.visible = currentSource === 'muscle';
-  plumbGroup.visible = currentSource === 'muscle' && showPlumb;
-  scene.add(muscleRoot);
-  scene.add(plumbGroup);
 }
 
 function selectMuscle(muscleId, moveCamera = true) {
@@ -561,15 +413,14 @@ function selectMuscle(muscleId, moveCamera = true) {
   document.getElementById('insBasis').textContent = info.basis;
   document.getElementById('insRx').textContent = info.rx;
   document.getElementById('insTrainBtn').onclick = () => {
-    state.activeDay = info.dayId;
-    saveState();
-    switchTab('workout');
+    state.activeDay = info.dayId; saveState(); switchTab('workout');
   };
 
   document.querySelectorAll('#muscleDirectory .m-pill').forEach(p => {
     p.classList.toggle('selected', p.dataset.mid === muscleId);
   });
 
+  paintHeatmapColors();
   if (moveCamera && info.cam) setCameraView(info.cam);
 }
 
@@ -588,56 +439,20 @@ function renderMuscleDirectory() {
   });
 }
 
-async function loadUserScanGlb(blob, fileName = 'ying.glb') {
-  if (scanGroup) { scene.remove(scanGroup); scanGroup = null; }
-  const buf = await blob.arrayBuffer();
-  return new Promise((resolve, reject) => {
-    new GLTFLoader().parse(buf, '', gltf => {
-      const root = gltf.scene;
-      const box = new THREE.Box3().setFromObject(root);
-      const size = new THREE.Vector3(), center = new THREE.Vector3();
-      box.getSize(size); box.getCenter(center);
-      const H = (parseFloat(state.profile.height) || 163) / 100;
-      const scale = size.y > 0.05 ? (H / size.y) : 1;
-      root.scale.setScalar(scale);
-      root.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
-      scanGroup = new THREE.Group();
-      scanGroup.add(root);
-      scanGroup.visible = currentSource === 'scan';
-      scene.add(scanGroup);
-      document.getElementById('scanEmptyOverlay').classList.add('hidden');
-      document.getElementById('scanFileMeta').textContent = `已加载：${fileName}（${(blob.size / 1024 / 1024).toFixed(1)} MB · 仅存本机）`;
-      resolve();
-    }, reject);
-  });
-}
-
-function setModelSource(src) {
-  currentSource = src;
-  document.querySelectorAll('#modelSourceSeg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.src === src));
-  document.getElementById('muscleControls').classList.toggle('hidden', src !== 'muscle');
-  document.getElementById('muscleLegend').classList.toggle('hidden', src !== 'muscle');
-  document.getElementById('scanControls').classList.toggle('hidden', src !== 'scan');
-  if (muscleRoot) muscleRoot.visible = src === 'muscle';
-  if (plumbGroup) plumbGroup.visible = src === 'muscle' && showPlumb;
-  if (scanGroup) scanGroup.visible = src === 'scan';
-  document.getElementById('scanEmptyOverlay').classList.toggle('hidden', !(src === 'scan' && !scanGroup));
-}
-
 function setCameraView(view) {
   const presets = {
-    front: [0, 0.95, 2.55],
-    side:  [2.55, 0.95, 0],
-    back:  [0, 0.95, -2.55],
-    iso:   [1.25, 1.15, 2.35]
+    front: [0, 0.92, 2.45],
+    side:  [2.45, 0.92, 0],
+    back:  [0, 0.92, -2.45],
+    iso:   [1.15, 1.12, 2.35]
   };
   const p = presets[view] || presets.iso;
   camera.position.set(...p);
-  controls.target.set(0, 0.88, 0);
+  controls.target.set(0, 0.86, 0);
   controls.update();
 }
 
-// ================= WORKOUT TAB =================
+// ================= WORKOUT & PROFILE TABS =================
 let timerInterval = null, timerLeft = 45;
 function updateTimerDisplay() {
   document.getElementById('timerDisplay').textContent =
@@ -694,7 +509,6 @@ function renderWorkout() {
   document.getElementById('wkTodayFrac').textContent = `${doneCount}/${day.exercises.length} 动作`;
 }
 
-// ================= PROFILE TAB =================
 let activePhotoSlot = null;
 function renderProfile() {
   const p = state.profile;
@@ -733,43 +547,57 @@ function switchTab(tab) {
 
 // Bindings
 document.querySelectorAll('.tab-item').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
-document.querySelectorAll('#modelSourceSeg .seg-btn').forEach(b => b.addEventListener('click', () => setModelSource(b.dataset.src)));
-document.querySelectorAll('[data-pose]').forEach(btn => {
+
+document.querySelectorAll('[data-viewmode]').forEach(btn => {
   btn.addEventListener('click', () => {
-    currentPose = btn.dataset.pose;
-    document.querySelectorAll('[data-pose]').forEach(b => b.classList.toggle('active', b.dataset.pose === currentPose));
-    buildAnatomicalModel();
-    showToast(currentPose === 'target' ? '✨ 已对比 4 周目标体态与力线' : '已切换到当前体态评估');
+    viewMode = btn.dataset.viewmode;
+    document.querySelectorAll('[data-viewmode]').forEach(b => b.classList.toggle('active', b.dataset.viewmode === viewMode));
+    if (heatmapMesh) heatmapMesh.visible = viewMode === 'heatmap';
   });
 });
+
 document.getElementById('togglePlumbBtn').addEventListener('click', e => {
   showPlumb = !showPlumb;
   e.target.classList.toggle('active', showPlumb);
-  if (plumbGroup) plumbGroup.visible = currentSource === 'muscle' && showPlumb;
+  if (plumbGroup) plumbGroup.visible = showPlumb;
 });
-document.querySelectorAll('[data-cam]').forEach(b => b.addEventListener('click', () => setCameraView(b.dataset.cam)));
-document.getElementById('resetCamBtn').addEventListener('click', () => setCameraView('iso'));
 
-const triggerGlb = () => { const i = document.getElementById('glbFileInput'); i.value = ''; i.click(); };
-document.getElementById('importGlbBtn').addEventListener('click', triggerGlb);
-document.getElementById('importGlbBtnOverlay').addEventListener('click', triggerGlb);
+const heatSlider = document.getElementById('heatOpacitySlider');
+heatSlider.value = String(Math.round((state.heatOpacity ?? 0.55) * 100));
+document.getElementById('heatOpacityVal').textContent = `${heatSlider.value}%`;
+heatSlider.addEventListener('input', e => {
+  const val = Number(e.target.value);
+  state.heatOpacity = val / 100;
+  document.getElementById('heatOpacityVal').textContent = `${val}%`;
+  if (heatmapMesh) heatmapMesh.material.opacity = state.heatOpacity;
+  saveState();
+});
+
+const yawSlider = document.getElementById('yawOffsetSlider');
+yawSlider.value = String(state.yawDeg || 0);
+document.getElementById('yawOffsetVal').textContent = `${yawSlider.value}°`;
+yawSlider.addEventListener('input', e => {
+  state.yawDeg = Number(e.target.value);
+  document.getElementById('yawOffsetVal').textContent = `${state.yawDeg}°`;
+  if (bodyPivot) bodyPivot.rotation.y = state.yawDeg * Math.PI / 180;
+  paintHeatmapColors();
+  saveState();
+});
+
+document.querySelectorAll('[data-cam]').forEach(b => b.addEventListener('click', () => setCameraView(b.dataset.cam)));
+
+document.getElementById('importGlbBtn').addEventListener('click', () => {
+  const i = document.getElementById('glbFileInput'); i.value = ''; i.click();
+});
 document.getElementById('glbFileInput').addEventListener('change', async e => {
   const file = e.target.files?.[0];
   if (!file) return;
   try {
-    showToast('正在加载 GLB 扫描…');
+    showToast('正在加载新扫描…');
     await dbPut(GLB_KEY, { blob: file, name: file.name, updatedAt: Date.now() });
-    await loadUserScanGlb(file, file.name);
-    setModelSource('scan');
-    showToast('✅ 已保存在本机');
+    await loadGlbFromBuffer(await file.arrayBuffer());
+    showToast('✅ 已更换为最新 3D 扫描！');
   } catch { showToast('GLB 加载失败'); }
-});
-document.getElementById('removeGlbBtn').addEventListener('click', async () => {
-  if (!scanGroup) return;
-  scene.remove(scanGroup); scanGroup = null;
-  await dbDelete(GLB_KEY);
-  document.getElementById('scanEmptyOverlay').classList.remove('hidden');
-  showToast('已清除本机扫描');
 });
 
 document.querySelectorAll('.t-btn[data-sec]').forEach(b => b.addEventListener('click', () => startRestTimer(Number(b.dataset.sec))));
@@ -781,10 +609,7 @@ document.getElementById('completeWorkoutBtn').addEventListener('click', () => {
 });
 
 document.querySelectorAll('[data-field]').forEach(inp => {
-  inp.addEventListener('input', e => {
-    state.profile[e.target.dataset.field] = e.target.value;
-    saveState(); buildAnatomicalModel(); renderProfile();
-  });
+  inp.addEventListener('input', e => { state.profile[e.target.dataset.field] = e.target.value; saveState(); renderProfile(); });
 });
 document.getElementById('saveSnapshotBtn').addEventListener('click', () => {
   const p = state.profile;
@@ -806,31 +631,32 @@ document.getElementById('photoFileInput').addEventListener('change', async e => 
   photoUrls[activePhotoSlot] = URL.createObjectURL(file);
   renderProfile(); showToast('✓ 照片已存本机');
 });
-document.getElementById('clearAllBtn').addEventListener('click', async () => {
-  if (!confirm('确定清空本机照片和扫描文件？')) return;
-  await dbClear();
-  Object.values(photoUrls).forEach(u => URL.revokeObjectURL(u));
-  photoUrls = {};
-  if (scanGroup) { scene.remove(scanGroup); scanGroup = null; }
-  renderProfile(); showToast('已清空本机数据');
-});
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }
 
-// Boot
+// Boot: load user's custom GLB from IndexedDB if present, otherwise auto-load her cleaned ying-body-clean.glb!
 initThree();
 renderMuscleDirectory();
 selectMuscle('mid-traps', false);
 renderWorkout();
+
 (async () => {
   try {
     for (const id of ['front', 'side', 'back']) {
       const rec = await dbGet(id);
       if (rec?.blob) photoUrls[id] = URL.createObjectURL(rec.blob);
     }
-    const glbRec = await dbGet(GLB_KEY);
-    if (glbRec?.blob) await loadUserScanGlb(glbRec.blob, glbRec.name || 'ying.glb');
-  } catch {}
+    const customGlb = await dbGet(GLB_KEY);
+    if (customGlb?.blob) {
+      await loadGlbFromBuffer(await customGlb.blob.arrayBuffer());
+    } else {
+      const resp = await fetch(DEFAULT_GLB_URL);
+      if (!resp.ok) throw new Error('GLB fetch failed');
+      await loadGlbFromBuffer(await resp.arrayBuffer());
+    }
+  } catch {
+    document.getElementById('stageHint').textContent = '3D 模型加载失败，请刷新重试';
+  }
 })();

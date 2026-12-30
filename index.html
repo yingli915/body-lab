@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="形语 BodyLab">
   <meta name="theme-color" content="#F7F6F3">
-  <title>形语 BodyLab · 3D 肌肉与体态评估</title>
+  <title>形语 BodyLab · 真人 3D 肌肉与体态评估</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
   <link rel="icon" type="image/png" href="./icon-180.png">
@@ -26,61 +26,50 @@
     <header class="app-header">
       <div class="header-row">
         <div>
-          <p class="eyebrow">BODYLAB V3 · 3D 肌肉状态 & 体态力线</p>
+          <p class="eyebrow">BODYLAB V4 · 真人 3D 扫描 × 肌肉热力图</p>
           <h1 class="app-title">形语 BodyLab</h1>
         </div>
-        <div class="privacy-pill">🔒 仅存本机</div>
+        <button type="button" class="mini-pill" id="importGlbBtn">换新扫描</button>
       </div>
     </header>
 
     <main class="main-content">
-      <!-- TAB 1: 3D ANATOMICAL MUSCLE MODEL -->
-      <section id="view-model3d" class="tab-view active" aria-label="3D肌肉模型">
+      <!-- TAB 1: REAL 3D BODY + DIRECT MUSCLE HEATMAP -->
+      <section id="view-model3d" class="tab-view active" aria-label="真人3D肌肉模型">
         <div class="viewer-card">
-          <div class="viewer-topbar">
-            <div class="seg-control" id="modelSourceSeg">
-              <button type="button" class="seg-btn active" data-src="muscle">3D 肌肉评估图</button>
-              <button type="button" class="seg-btn" data-src="scan">我的 GLB 扫描</button>
-            </div>
-            <button type="button" class="mini-pill" id="resetCamBtn">回正</button>
-          </div>
-
-          <!-- Legend Bar -->
-          <div class="muscle-legend" id="muscleLegend">
+          <div class="muscle-legend">
             <span class="leg-item"><i style="background:#E05252"></i>过紧需拉伸</span>
             <span class="leg-item"><i style="background:#F0A830"></i>重点强化唤醒</span>
             <span class="leg-item"><i style="background:#36B37E"></i>状态优秀</span>
           </div>
 
           <div class="canvas-stage" id="threeStage">
-            <div class="stage-overlay-hint" id="stageHint">点击任意肌肉看诊断 · 单指拖动旋转</div>
-            <div class="scan-empty hidden" id="scanEmptyOverlay">
-              <p>还没有导入你的真人 3D 扫描文件</p>
-              <p class="scan-sub">文件仅保存在你手机本地，绝不上传云端</p>
-              <button type="button" class="primary-btn" id="importGlbBtnOverlay">导入 Polycam .glb</button>
-            </div>
+            <div class="stage-overlay-hint" id="stageHint">正在加载你的真人 3D 模型…</div>
           </div>
 
-          <div class="viewer-controls" id="muscleControls">
+          <div class="viewer-controls">
             <div class="mode-row">
-              <button type="button" class="mode-chip active" data-pose="current">当前体态</button>
-              <button type="button" class="mode-chip" data-pose="target">4周目标 ✨</button>
+              <button type="button" class="mode-chip active" data-viewmode="heatmap">真人+肌肉热力</button>
+              <button type="button" class="mode-chip" data-viewmode="real">纯真人 3D</button>
               <button type="button" class="mode-chip active" id="togglePlumbBtn">体态力线</button>
             </div>
+
+            <div class="slider-row">
+              <label for="heatOpacitySlider">热力叠加 <strong id="heatOpacityVal">55%</strong></label>
+              <input type="range" id="heatOpacitySlider" min="0" max="85" value="55">
+            </div>
+
+            <div class="slider-row">
+              <label for="yawOffsetSlider">朝向微调 <strong id="yawOffsetVal">0°</strong></label>
+              <input type="range" id="yawOffsetSlider" min="-180" max="180" value="0">
+            </div>
+
             <div class="cam-row">
               <button type="button" class="cam-btn" data-cam="front">正面</button>
               <button type="button" class="cam-btn" data-cam="side">右侧面</button>
               <button type="button" class="cam-btn" data-cam="back">背面</button>
               <button type="button" class="cam-btn" data-cam="iso">3/4 透视</button>
             </div>
-          </div>
-
-          <div class="viewer-controls hidden" id="scanControls">
-            <div class="btn-row-even">
-              <button type="button" class="primary-btn" id="importGlbBtn">导入 / 更换 .glb</button>
-              <button type="button" class="secondary-btn" id="removeGlbBtn">清除扫描</button>
-            </div>
-            <p class="micro-hint" id="scanFileMeta">支持 Polycam 导出的 .glb（仅存本机 IndexedDB）</p>
           </div>
         </div>
 
@@ -100,7 +89,7 @@
         <!-- Quick Tap Muscle Directory -->
         <div class="card">
           <div class="card-head">
-            <h2>全肌群状态一览（点击定位）</h2>
+            <h2>点身体部位或下方标签看诊断</h2>
             <span class="sub-hint">10 大核心肌群</span>
           </div>
           <div class="muscle-pills" id="muscleDirectory"></div>
@@ -153,7 +142,7 @@
       <section id="view-profile" class="tab-view" aria-label="围度与记录">
         <div class="card">
           <div class="card-head">
-            <h2>围度追踪（实时同步 3D 模型）</h2>
+            <h2>围度追踪</h2>
             <span class="sub-hint" id="profileMetricsMini">BMI 18.8 · WHR 0.75</span>
           </div>
           <div class="input-grid">
@@ -191,18 +180,10 @@
 
         <div class="card">
           <div class="card-head">
-            <h2>体态对比照（仅存本机）</h2>
+            <h2>体态对比照</h2>
             <span class="sub-hint">4 周后再拍一组对比</span>
           </div>
           <div id="photoSlotsMini" class="mini-photo-grid"></div>
-        </div>
-
-        <div class="card danger-zone">
-          <div class="card-head">
-            <h2>本机隐私管理</h2>
-          </div>
-          <p class="hint-text">你的照片和 Polycam `.glb` 仅存在本机 IndexedDB，绝不上传云端。</p>
-          <button type="button" class="danger-btn full-btn" id="clearAllBtn">清空本机所有照片与扫描</button>
         </div>
       </section>
     </main>
@@ -210,7 +191,7 @@
     <nav class="tab-bar" aria-label="主导航">
       <button class="tab-item active" data-tab="model3d" type="button">
         <span class="tab-icon">🧬</span>
-        <span class="tab-label">3D肌肉</span>
+        <span class="tab-label">我的3D</span>
       </button>
       <button class="tab-item" data-tab="workout" type="button">
         <span class="tab-icon">💪</span>
@@ -226,6 +207,16 @@
   <input type="file" id="glbFileInput" accept=".glb,.gltf,model/gltf-binary" class="sr-only">
   <input type="file" id="photoFileInput" accept="image/*" class="sr-only">
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <style>
+    .slider-row {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 12px; color: var(--text-sub); padding: 2px 4px;
+    }
+    .slider-row label { min-width: 96px; font-weight: 600; }
+    .slider-row strong { color: var(--accent); }
+    .slider-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+  </style>
 
   <script type="module" src="./app.js"></script>
 </body>
