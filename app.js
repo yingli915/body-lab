@@ -350,12 +350,12 @@ function applyEcorcheStyling() {
         entry.focusMat = entry.origMat.clone();
         entry.focusMat.color.setHex(0xffffff);
         entry.focusMat.transparent = true;
-        entry.focusMat.opacity = 0.78;
+        entry.focusMat.opacity = 0.82;
         entry.focusMat.depthWrite = true;
         entry.focusMat.needsUpdate = true;
       }
-      entry.focusMat.emissive.setHex(0x8c1d13);
-      entry.focusMat.emissiveIntensity = 0.30;
+      entry.focusMat.emissive.setHex(0x9e2216);
+      entry.focusMat.emissiveIntensity = 0.34;
       entry.mesh.material = entry.focusMat;
       entry.mesh.renderOrder = 2;
     } else {
