@@ -1,4 +1,4 @@
-const CACHE_NAME = 'body-lab-v13';
+const CACHE_NAME = 'body-lab-v14';
 const ASSETS = [
   './',
   './index.html',

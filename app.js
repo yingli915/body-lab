@@ -270,17 +270,17 @@ function applyPostureDeformation(t) {
         wz -= (0.012 + (1 - t) * 0.016) * hipBell;
       }
 
-      // 2) Forward Head Posture (+6.0cm anterior shift from C7 to head at t=1.0)
+      // 2) Realistic Mild Forward Head Posture (+2.5cm anterior shift matching side photo)
       const neckWeight = smoothstep(1.22, 1.48, wy);
-      wz += t * 0.060 * neckWeight;
+      wz += t * 0.025 * neckWeight;
 
-      // 3) Rounded Shoulders & Mild Upper-Thoracic Kyphosis at t=1.0
+      // 3) Realistic Mild Rounded Shoulders (+2.0cm)
       const shBand = Math.exp(-Math.pow((wy - 1.27) / 0.15, 2));
       const lateralWeight = smoothstep(0.08, 0.20, Math.abs(wx));
-      wz += t * 0.048 * shBand * lateralWeight;
-      wy -= t * 0.012 * shBand * lateralWeight;
+      wz += t * 0.020 * shBand * lateralWeight;
+      wy -= t * 0.005 * shBand * lateralWeight;
       if (wz < 0 && Math.abs(wx) < 0.14) {
-        wz -= t * 0.016 * shBand * (1 - lateralWeight);
+        wz -= t * 0.007 * shBand * (1 - lateralWeight);
       }
 
       // Transform back to exact mesh-local space
@@ -306,8 +306,8 @@ function updatePlumbLine(t) {
   ));
   // 5 actual anatomical landmarks (Ear, Shoulder, Hip, Knee, Ankle)
   const pts = [
-    new THREE.Vector3(px, 1.51, t * 0.054),
-    new THREE.Vector3(px, 1.31 - t * 0.010, t * 0.044),
+    new THREE.Vector3(px, 1.51, t * 0.025),
+    new THREE.Vector3(px, 1.31 - t * 0.005, t * 0.020),
     new THREE.Vector3(px, 0.86, 0),
     new THREE.Vector3(px, 0.45, 0),
     new THREE.Vector3(px, 0.07, 0)
