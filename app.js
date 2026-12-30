@@ -342,30 +342,32 @@ function applyEcorcheStyling() {
       entry.mesh.renderOrder = 1;
       continue;
     }
-    // Focus Ghost Mode (like rehab anatomy illustration):
-    // Solid ivory skeleton + 100% solid crimson/white-tendon selected muscle + 13% ghosted surrounding muscles!
+    // Focus Ghost Mode:
+    // Solid ivory skeleton + 70% translucent crimson/white-tendon target muscle + airy ghosted surrounding muscles!
     const isSelected = Boolean(entry.group && entry.group.id === selectedGroupId);
     if (isSelected) {
       if (!entry.focusMat) {
         entry.focusMat = entry.origMat.clone();
         entry.focusMat.color.setHex(0xffffff);
-        entry.focusMat.transparent = false;
-        entry.focusMat.opacity = 1.0;
+        entry.focusMat.transparent = true;
+        entry.focusMat.opacity = 0.70;
         entry.focusMat.depthWrite = true;
+        entry.focusMat.needsUpdate = true;
       }
       entry.focusMat.emissive.setHex(0x6b1810);
-      entry.focusMat.emissiveIntensity = 0.22;
+      entry.focusMat.emissiveIntensity = 0.24;
       entry.mesh.material = entry.focusMat;
       entry.mesh.renderOrder = 2;
     } else {
       if (!entry.ghostMat) {
         entry.ghostMat = entry.origMat.clone();
-        entry.ghostMat.color.setHex(0xf2e4df);
+        entry.ghostMat.color.setHex(0xf5ebe6);
         entry.ghostMat.emissive.setHex(0x000000);
         entry.ghostMat.emissiveIntensity = 0;
         entry.ghostMat.transparent = true;
-        entry.ghostMat.opacity = 0.13;
+        entry.ghostMat.opacity = 0.08;
         entry.ghostMat.depthWrite = false;
+        entry.ghostMat.needsUpdate = true;
       }
       entry.mesh.material = entry.ghostMat;
       entry.mesh.renderOrder = 3;
