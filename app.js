@@ -1,690 +1,695 @@
-(() => {
-  const STORAGE_KEY = 'bodylab_profile_v1';
-  const DB_NAME = 'bodylab_photos_db';
-  const STORE_NAME = 'photos';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-  const GOAL_OPTIONS = [
-    '体态挺拔（圆肩/探颈）',
-    '紧致马甲线/收小腹',
-    '提臀塑形/蜜桃臀',
-    '薄背/直角肩线条',
-    '大腿线条紧致',
-    '提升核心与体能'
-  ];
+const STORAGE_KEY = 'bodylab_v2_state';
+const DB_NAME = 'bodylab_photos_db';
+const STORE_NAME = 'photos';
+const GLB_KEY = '__user_scan_glb__';
 
-  const ENV_OPTIONS = [
-    '居家徒手 / 瑜伽垫',
-    '居家哑铃 / 弹力带',
-    '健身房器械'
-  ];
+const WORKOUT_DAYS = [
+  {
+    id: 'dayA',
+    short: 'Day A',
+    name: '开肩薄背 + 挺拔',
+    focus: '改善轻度头前引与圆肩 · 唤醒中下斜方与菱形肌',
+    exercises: [
+      { id: 'a1', title: '靠墙天使（Wall Angels）', meta: '3 组 × 12 次 · 休息 30s', cue: '后脑勺、上背、臀部贴墙，小臂贴墙缓慢上下滑动，打开胸前、绝不耸肩。' },
+      { id: 'a2', title: '俯卧 Y-T-W 肩胛激活', meta: '3 组 × 每字母 8 次 · 休息 45s', cue: '针对你的 W 字下拉：先沉肩再把肩胛骨向脊柱后下方夹紧停顿 2 秒！' },
+      { id: 'a3', title: '弹力带 / 徒手面拉（Face Pull）', meta: '4 组 × 15 次 · 休息 45s', cue: '双手向眉心两侧拉并外旋，重点感受肩后束与中上背酸胀。' },
+      { id: 'a4', title: '俯身哑铃 / 弹力带划船', meta: '4 组 × 12 次 · 休息 45s', cue: '脊柱中立，手肘贴着身体向髋部方向拉，顶峰夹背 1 秒。' },
+      { id: 'a5', title: '猫牛式 + 门框胸肌拉伸', meta: '2 组 × 40 秒', cue: '放松胸小肌，巩固训练后的挺拔体态。' }
+    ]
+  },
+  {
+    id: 'dayB',
+    short: 'Day B',
+    name: '提臀上缘 + 腿部线条',
+    focus: '提升臀大肌上部与臀中肌饱满度 · 拉高臀线',
+    exercises: [
+      { id: 'b1', title: '蚌式开合（可加翘臀圈）', meta: '3 组 × 每侧 15 次 · 休息 30s', cue: '侧卧骨盆稳住不向后翻，专注激活臀中肌上缘。' },
+      { id: 'b2', title: '负重 / 徒手臀桥（顶峰停顿）', meta: '4 组 × 15 次 · 休息 45s', cue: '脚跟发力、下巴微收不顶腰，顶峰用力夹臀停顿 2 秒。' },
+      { id: 'b3', title: '保加利亚分腿蹲（提臀版）', meta: '3 组 × 每侧 10 次 · 休息 60s', cue: '上半身微前倾 15°、重心放前脚脚跟，精准拉长刺激臀大肌！' },
+      { id: 'b4', title: '罗马尼亚硬拉（小哑铃/水瓶）', meta: '4 组 × 12 次 · 休息 45s', cue: '微屈膝、髋部水平向后推，感受臀部与大腿后侧强拉伸感再夹臀站起。' },
+      { id: 'b5', title: '跪姿后抬腿 + 侧抬腿', meta: '3 组 × 每侧 15 次 · 休息 30s', cue: '收紧核心不塌腰，把臀部上缘练到微灼热感。' }
+    ]
+  },
+  {
+    id: 'dayC',
+    short: 'Day C',
+    name: '深层核心 + 沙漏收腰',
+    focus: '腹横肌收紧腰围（69→66cm）+ 胸椎灵活度',
+    exercises: [
+      { id: 'c1', title: '死虫式（Dead Bug）', meta: '3 组 × 12 次 · 休息 30s', cue: '下背全程死死贴紧瑜伽垫，吐气伸展对侧手脚，精准练深层腹横肌。' },
+      { id: 'c2', title: '平板支撑（沉肩夹臀版）', meta: '3 组 × 45 秒 · 休息 45s', cue: '不塌腰不耸肩，想象肋骨向肚脐收紧，保持均匀呼吸。' },
+      { id: 'c3', title: '侧平板支撑（雕腰线）', meta: '3 组 × 每侧 30 秒 · 休息 30s', cue: '收紧下侧腰腹，改善左右侧核心对称性。' },
+      { id: 'c4', title: '鸟狗式（Bird-Dog）', meta: '3 组 × 每侧 10 次 · 休息 30s', cue: '慢速伸展对侧手臂与腿，强化脊柱深层稳定与背臀联动。' },
+      { id: 'c5', title: '四足跪姿胸椎旋转（穿针引线）', meta: '2 组 × 每侧 8 次', cue: '改善深蹲底部胸椎微前倾，让站姿和运动更舒展。' }
+    ]
+  }
+];
 
-  const PHOTO_SLOTS = [
-    {
-      id: 'front',
-      title: '1. 正面自然站姿',
-      required: true,
-      purpose: '评估：高低肩、肩臀比例、肋骨外翻、腿型（直/X/O）',
-      cues: [
-        '双脚与髋同宽，脚尖自然朝前',
-        '双臂自然垂于体侧，看前方不低头',
-        '从头顶到脚底完整入镜'
-      ],
-      svg: `<svg viewBox="0 0 60 110" fill="none" stroke="#8F948F" stroke-width="2" stroke-linecap="round"><circle cx="30" cy="14" r="7"/><path d="M16 30 Q30 24 44 30 L42 56 L18 56 Z"/><path d="M16 30 L11 60 M44 30 L49 60"/><path d="M22 56 L20 102 M38 56 L40 102"/><line x1="30" y1="4" x2="30" y2="106" stroke="#C96A50" stroke-dasharray="3 3" stroke-width="1.2"/></svg>`
-    },
-    {
-      id: 'side',
-      title: '2. 右侧面自然站姿',
-      required: true,
-      purpose: '评估：头前引/探颈、圆肩驼背、骨盆前倾、小腹与膝超伸',
-      cues: [
-        '头发扎高露出耳垂和颈部线条',
-        '自然呼吸放松站立，千万别刻意收腹挺胸',
-        '身体与镜头保持 90° 正侧面'
-      ],
-      svg: `<svg viewBox="0 0 60 110" fill="none" stroke="#8F948F" stroke-width="2" stroke-linecap="round"><circle cx="31" cy="14" r="7"/><path d="M27 25 C34 28 35 45 33 56 C27 56 24 46 25 32 Z"/><path d="M30 56 L29 102 M33 56 L34 102"/><line x1="30" y1="4" x2="30" y2="106" stroke="#C96A50" stroke-dasharray="3 3" stroke-width="1.2"/></svg>`
-    },
-    {
-      id: 'back',
-      title: '3. 背面自然站姿',
-      required: true,
-      purpose: '评估：斜方肌厚薄、翼状肩胛、脊柱中线、臀线对称度',
-      cues: [
-        '背对镜头，双脚与髋同宽自然站立',
-        '穿露肩胛骨的运动背心最清晰',
-        '同样保持头顶到脚底完整入镜'
-      ],
-      svg: `<svg viewBox="0 0 60 110" fill="none" stroke="#8F948F" stroke-width="2" stroke-linecap="round"><circle cx="30" cy="14" r="7"/><path d="M16 30 Q30 25 44 30 L42 56 L18 56 Z"/><path d="M24 34 L26 44 M36 34 L34 44" stroke-width="1.5"/><path d="M22 56 L20 102 M38 56 L40 102"/><line x1="30" y1="4" x2="30" y2="106" stroke="#C96A50" stroke-dasharray="3 3" stroke-width="1.2"/></svg>`
-    },
-    {
-      id: 'overhead',
-      title: '4. 侧面双臂上举（贴耳）',
-      required: false,
-      purpose: '评估：肩关节活动度、是否代偿塌腰或肋骨外翻',
-      cues: [
-        '侧面站立，双臂伸直向上举到你能举的最高处',
-        '保持正常站姿，不要刻意顶腰',
-        '能看出肩背紧不紧、练背前需不需要先开肩'
-      ],
-      svg: `<svg viewBox="0 0 60 110" fill="none" stroke="#8F948F" stroke-width="2" stroke-linecap="round"><circle cx="31" cy="22" r="6"/><path d="M30 28 L30 6 M27 32 C34 35 35 50 33 60 C27 60 25 50 26 36 Z"/><path d="M30 60 L29 104 M33 60 L34 104"/></svg>`
+const DEFAULT_STATE = {
+  profile: { height: '163', weight: '50', waist: '69', hip: '92', shoulder: '39', thigh: '' },
+  snapshots: [{ date: '2026-12-30', weight: '50', waist: '69', hip: '92' }],
+  activeDay: 'dayA',
+  workoutChecks: {},
+  completedSessions: []
+};
+
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return structuredClone(DEFAULT_STATE);
+    const p = JSON.parse(raw);
+    return {
+      ...structuredClone(DEFAULT_STATE),
+      ...p,
+      profile: { ...DEFAULT_STATE.profile, ...(p.profile || {}) },
+      workoutChecks: p.workoutChecks || {},
+      completedSessions: p.completedSessions || [],
+      snapshots: p.snapshots || DEFAULT_STATE.snapshots
+    };
+  } catch {
+    return structuredClone(DEFAULT_STATE);
+  }
+}
+
+let state = loadState();
+let photoUrls = {};
+let userScanBlob = null;
+
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+}
+
+function openDb() {
+  return new Promise((res, rej) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains(STORE_NAME)) req.result.createObjectStore(STORE_NAME);
+    };
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  });
+}
+
+async function dbPut(key, val) {
+  const db = await openDb();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    tx.objectStore(STORE_NAME).put(val, key);
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error);
+  });
+}
+
+async function dbGet(key) {
+  const db = await openDb();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(STORE_NAME, 'readonly');
+    const req = tx.objectStore(STORE_NAME).get(key);
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  });
+}
+
+async function dbDelete(key) {
+  const db = await openDb();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    tx.objectStore(STORE_NAME).delete(key);
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error);
+  });
+}
+
+async function dbClear() {
+  const db = await openDb();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    tx.objectStore(STORE_NAME).clear();
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error);
+  });
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
+}
+
+// ================= THREE.JS 3D DIGITAL TWIN =================
+let scene, camera, renderer, controls;
+let parametricGroup = null;
+let scanGroup = null;
+let muscleHighlights = [];
+let currentSource = 'parametric';
+let currentPose = 'current';
+let showMuscles = false;
+
+function initThree() {
+  const stage = document.getElementById('threeStage');
+  const w = stage.clientWidth || 360;
+  const h = stage.clientHeight || 370;
+
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(36, w / h, 0.05, 50);
+  camera.position.set(1.25, 1.15, 2.35);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setSize(w, h);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+  stage.insertBefore(renderer.domElement, stage.firstChild);
+
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.target.set(0, 0.88, 0);
+  controls.minDistance = 0.8;
+  controls.maxDistance = 5.5;
+
+  scene.add(new THREE.HemisphereLight(0xfaf6f0, 0x38423c, 1.05));
+  const keyLight = new THREE.DirectionalLight(0xfff6eb, 1.45);
+  keyLight.position.set(2.4, 3.6, 2.8);
+  scene.add(keyLight);
+  const rimLight = new THREE.DirectionalLight(0x88b4a0, 0.85);
+  rimLight.position.set(-2.5, 2.2, -2.6);
+  scene.add(rimLight);
+
+  const disk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.46, 0.48, 0.02, 48),
+    new THREE.MeshStandardMaterial({ color: 0x2c332f, roughness: 0.75, metalness: 0.1 })
+  );
+  disk.position.y = -0.01;
+  scene.add(disk);
+
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.44, 0.46, 48),
+    new THREE.MeshBasicMaterial({ color: 0xc96a50, side: THREE.DoubleSide, transparent: true, opacity: 0.45 })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.002;
+  scene.add(ring);
+
+  buildParametricModel();
+
+  window.addEventListener('resize', () => {
+    const nw = stage.clientWidth;
+    const nh = stage.clientHeight;
+    if (nw > 0 && nh > 0) {
+      camera.aspect = nw / nh;
+      camera.updateProjectionMatrix();
+      renderer.setSize(nw, nh);
     }
+  });
+
+  (function animate() {
+    requestAnimationFrame(animate);
+    controls.update();
+    renderer.render(scene, camera);
+  })();
+}
+
+function buildParametricModel() {
+  if (parametricGroup) {
+    scene.remove(parametricGroup);
+    parametricGroup = null;
+  }
+  muscleHighlights = [];
+  parametricGroup = new THREE.Group();
+
+  const H = (parseFloat(state.profile.height) || 163) / 100;
+  const waistCm = parseFloat(state.profile.waist) || 69;
+  const hipCm = parseFloat(state.profile.hip) || 92;
+  const isTarget = currentPose === 'target';
+
+  const effWaist = (isTarget ? Math.max(62, waistCm - 3) : waistCm) / 100;
+  const effHip = (isTarget ? hipCm + 1.5 : hipCm) / 100;
+  const headFwd = isTarget ? 0.003 : 0.028;
+  const shoulderFwd = isTarget ? -0.005 : 0.018;
+  const gluteBoost = isTarget ? 0.024 : 0.0;
+
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xe6dcd0, roughness: 0.42, metalness: 0.06 });
+  const outfitTopMat = new THREE.MeshStandardMaterial({ color: 0xf4f2ee, roughness: 0.65, metalness: 0.02 });
+  const outfitBotMat = new THREE.MeshStandardMaterial({ color: 0x454952, roughness: 0.72, metalness: 0.04 });
+  const hlMat = new THREE.MeshStandardMaterial({
+    color: 0xd96146, emissive: 0x8f2d18, emissiveIntensity: 0.55,
+    roughness: 0.35, transparent: true, opacity: 0.78
+  });
+
+  const waistRx = effWaist / (2 * Math.PI) * 1.15;
+  const waistRz = effWaist / (2 * Math.PI) * 0.85;
+  const hipRx = effHip / (2 * Math.PI) * 1.16;
+  const hipRz = effHip / (2 * Math.PI) * 0.86;
+  const shoulderRx = (parseFloat(state.profile.shoulder) || 39) / 200;
+
+  const torsoSlices = [
+    [0.48, hipRx * 0.90, hipRz * 0.88, -0.005],
+    [0.52, hipRx,        hipRz + gluteBoost * 0.5, -0.016 - gluteBoost * 0.5],
+    [0.57, hipRx * 0.94, hipRz * 0.92 + gluteBoost * 0.7, -0.012 - gluteBoost * 0.6],
+    [0.64, waistRx,      waistRz, 0.002],
+    [0.71, waistRx * 1.12, waistRz * 1.06, 0.008],
+    [0.76, waistRx * 1.24, waistRz * 1.18, 0.014],
+    [0.81, shoulderRx * 0.86, 0.088, shoulderFwd * 0.5],
+    [0.84, 0.056, 0.056, headFwd * 0.6]
   ];
 
-  const VIDEO_GUIDES = [
-    {
-      id: 'vid-squat',
-      title: '侧面徒手深蹲 3 次（10–15 秒）',
-      purpose: '评估：踝关节活动度、是否塌腰/屁股眨眼、核心稳定',
-      cues: '双脚略宽于肩，双手前平举，按自然速度缓慢蹲到底再站起，重复 3 次。'
-    },
-    {
-      id: 'vid-back',
-      title: '背面双臂上举 + W 字下拉 3 次（10 秒）',
-      purpose: '评估：肩胛骨下沉与夹背能力、是否斜方肌代偿耸肩',
-      cues: '背对镜头，双臂举高成 Y 字再向两侧下拉夹背成 W 字，缓慢做 3 次。'
+  function createLoftedMesh(slices, segs, mat) {
+    const pos = [], idx = [];
+    for (let i = 0; i < slices.length; i++) {
+      const [yf, rx, rz, zOff] = slices[i];
+      const y = yf * H;
+      for (let j = 0; j < segs; j++) {
+        const a = (j / segs) * Math.PI * 2;
+        pos.push(Math.cos(a) * rx, y, Math.sin(a) * rz + zOff);
+      }
     }
-  ];
+    for (let i = 0; i < slices.length - 1; i++) {
+      for (let j = 0; j < segs; j++) {
+        const jn = (j + 1) % segs;
+        const a = i * segs + j, b = i * segs + jn;
+        const c = (i + 1) * segs + j, d = (i + 1) * segs + jn;
+        idx.push(a, c, b, b, c, d);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return new THREE.Mesh(geo, mat);
+  }
 
-  const DEFAULT_PROFILE = {
-    height: '163',
-    weight: '50',
-    waist: '69',
-    hip: '92',
-    shoulder: '',
-    bust: '',
-    arm: '',
-    thigh: '',
-    calf: '',
-    bodyfat: '',
-    goals: ['体态挺拔（圆肩/探颈）', '紧致马甲线/收小腹', '提臀塑形/蜜桃臀'],
-    envs: ['居家徒手 / 瑜伽垫'],
-    freq: '每周 3–4 次',
-    duration: '每次 30–45 分钟',
-    notes: '',
-    videos: {}
+  parametricGroup.add(createLoftedMesh(torsoSlices.slice(0, 4), 32, outfitBotMat));
+  parametricGroup.add(createLoftedMesh(torsoSlices.slice(3, 6), 32, skinMat));
+  parametricGroup.add(createLoftedMesh(torsoSlices.slice(5, 8), 32, outfitTopMat));
+
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.050, H * 0.055, 24), skinMat);
+  neck.position.set(0, H * 0.865, headFwd * 0.8);
+  neck.rotation.x = headFwd * 4.0;
+  parametricGroup.add(neck);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.088, 28, 24), skinMat);
+  head.scale.set(0.88, 1.12, 0.96);
+  head.position.set(0, H * 0.935, headFwd);
+  parametricGroup.add(head);
+
+  [-1, 1].forEach(side => {
+    const legX = side * (hipRx * 0.46);
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, H * 0.20, 12, 20), outfitBotMat);
+    thigh.position.set(legX, H * 0.38, 0);
+    parametricGroup.add(thigh);
+
+    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.041, H * 0.22, 12, 20), skinMat);
+    shin.position.set(legX * 0.96, H * 0.145, -0.004);
+    parametricGroup.add(shin);
+
+    const foot = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, 0.09, 8, 14), skinMat);
+    foot.rotation.x = Math.PI / 2;
+    foot.position.set(legX * 0.96, 0.028, 0.035);
+    parametricGroup.add(foot);
+
+    const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.034, H * 0.155, 10, 16), skinMat);
+    upperArm.position.set(side * (shoulderRx * 0.96), H * 0.72, shoulderFwd);
+    upperArm.rotation.z = side * 0.16;
+    parametricGroup.add(upperArm);
+
+    const foreArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.027, H * 0.15, 10, 16), skinMat);
+    foreArm.position.set(side * (shoulderRx * 1.14), H * 0.56, shoulderFwd + 0.015);
+    foreArm.rotation.z = side * 0.10;
+    parametricGroup.add(foreArm);
+  });
+
+  const backHl = new THREE.Mesh(new THREE.SphereGeometry(0.082, 20, 16), hlMat);
+  backHl.scale.set(1.35, 1.0, 0.35);
+  backHl.position.set(0, H * 0.755, -0.072);
+  parametricGroup.add(backHl);
+  muscleHighlights.push(backHl);
+
+  [-1, 1].forEach(side => {
+    const gluteHl = new THREE.Mesh(new THREE.SphereGeometry(0.068, 20, 16), hlMat);
+    gluteHl.scale.set(1.05, 0.85, 0.55);
+    gluteHl.position.set(side * hipRx * 0.45, H * 0.555, -hipRz * 0.88 - gluteBoost);
+    parametricGroup.add(gluteHl);
+    muscleHighlights.push(gluteHl);
+  });
+
+  const coreHl = new THREE.Mesh(new THREE.CylinderGeometry(waistRx * 1.03, waistRx * 1.03, H * 0.085, 28, 1, true), hlMat);
+  coreHl.scale.set(1, 1, waistRz / waistRx);
+  coreHl.position.set(0, H * 0.64, 0.004);
+  parametricGroup.add(coreHl);
+  muscleHighlights.push(coreHl);
+
+  muscleHighlights.forEach(m => { m.visible = showMuscles; });
+  parametricGroup.visible = currentSource === 'parametric';
+  scene.add(parametricGroup);
+}
+
+async function loadUserScanGlb(blob, fileName = 'ying.glb') {
+  if (scanGroup) {
+    scene.remove(scanGroup);
+    scanGroup = null;
+  }
+  const buf = await blob.arrayBuffer();
+  return new Promise((resolve, reject) => {
+    new GLTFLoader().parse(buf, '', gltf => {
+      const root = gltf.scene;
+      const box = new THREE.Box3().setFromObject(root);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+
+      const H = (parseFloat(state.profile.height) || 163) / 100;
+      const scale = size.y > 0.05 ? (H / size.y) : 1;
+      root.scale.setScalar(scale);
+      root.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+
+      scanGroup = new THREE.Group();
+      scanGroup.add(root);
+      scanGroup.visible = currentSource === 'scan';
+      scene.add(scanGroup);
+
+      userScanBlob = blob;
+      document.getElementById('scanEmptyOverlay').classList.add('hidden');
+      document.getElementById('scanFileMeta').textContent = `已在本机加载：${fileName}（${(blob.size / 1024 / 1024).toFixed(1)} MB · 仅存本机）`;
+      resolve();
+    }, reject);
+  });
+}
+
+function setModelSource(src) {
+  currentSource = src;
+  document.querySelectorAll('#modelSourceSeg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.src === src));
+  document.getElementById('parametricControls').classList.toggle('hidden', src !== 'parametric');
+  document.getElementById('scanControls').classList.toggle('hidden', src !== 'scan');
+  if (parametricGroup) parametricGroup.visible = src === 'parametric';
+  if (scanGroup) scanGroup.visible = src === 'scan';
+  document.getElementById('scanEmptyOverlay').classList.toggle('hidden', !(src === 'scan' && !scanGroup));
+}
+
+function setCameraView(view) {
+  const presets = {
+    front: [0, 0.95, 2.55],
+    side:  [2.55, 0.95, 0],
+    back:  [0, 0.95, -2.55],
+    iso:   [1.25, 1.15, 2.35]
   };
+  const p = presets[view] || presets.iso;
+  camera.position.set(...p);
+  controls.target.set(0, 0.88, 0);
+  controls.update();
+}
 
-  function loadProfile() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return structuredClone(DEFAULT_PROFILE);
-      return { ...structuredClone(DEFAULT_PROFILE), ...JSON.parse(raw) };
-    } catch {
-      return structuredClone(DEFAULT_PROFILE);
+// ================= WORKOUT TAB =================
+let timerInterval = null;
+let timerLeft = 45;
+
+function updateTimerDisplay() {
+  const mm = String(Math.floor(timerLeft / 60)).padStart(2, '0');
+  const ss = String(timerLeft % 60).padStart(2, '0');
+  document.getElementById('timerDisplay').textContent = `${mm}:${ss}`;
+}
+
+function startRestTimer(sec) {
+  clearInterval(timerInterval);
+  timerLeft = sec;
+  updateTimerDisplay();
+  timerInterval = setInterval(() => {
+    timerLeft -= 1;
+    updateTimerDisplay();
+    if (timerLeft <= 0) {
+      clearInterval(timerInterval);
+      showToast('⏰ 组间休息结束，开始下一组！');
     }
-  }
+  }, 1000);
+}
 
-  let profile = loadProfile();
-  let photoBlobs = {}; // { slotId: { blob, url, updatedAt } }
-  let activeUploadSlot = null;
-  let lastCollageDataUrl = null;
+function renderWorkout() {
+  const today = todayKey();
+  const pillsWrap = document.getElementById('workoutDayPills');
+  pillsWrap.innerHTML = '';
 
-  function saveProfile() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
-    } catch {
-      showToast('本地保存失败');
-    }
-    updateHeroMetrics();
-  }
-
-  // IndexedDB helpers for private local photos
-  function openDb() {
-    return new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, 1);
-      req.onupgradeneeded = () => {
-        if (!req.result.objectStoreNames.contains(STORE_NAME)) {
-          req.result.createObjectStore(STORE_NAME);
-        }
-      };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
+  WORKOUT_DAYS.forEach(d => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `day-pill${state.activeDay === d.id ? ' active' : ''}`;
+    btn.innerHTML = `<span class="dp-top">${d.short}</span><span class="dp-main">${d.name.split(' ')[0]}</span>`;
+    btn.addEventListener('click', () => {
+      state.activeDay = d.id;
+      saveState();
+      renderWorkout();
     });
-  }
+    pillsWrap.appendChild(btn);
+  });
 
-  async function dbPutPhoto(slotId, blob) {
-    const db = await openDb();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).put({ blob, updatedAt: Date.now() }, slotId);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-  }
+  const day = WORKOUT_DAYS.find(d => d.id === state.activeDay) || WORKOUT_DAYS[0];
+  const listEl = document.getElementById('exerciseList');
+  listEl.innerHTML = '';
+  let doneCount = 0;
 
-  async function dbDeletePhoto(slotId) {
-    const db = await openDb();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).delete(slotId);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-  }
+  day.exercises.forEach(ex => {
+    const ck = `${today}::${day.id}::${ex.id}`;
+    const done = Boolean(state.workoutChecks[ck]);
+    if (done) doneCount += 1;
 
-  async function dbClearPhotos() {
-    const db = await openDb();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).clear();
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-  }
-
-  async function dbLoadAllPhotos() {
-    const db = await openDb();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readonly');
-      const store = tx.objectStore(STORE_NAME);
-      const req = store.getAllKeys();
-      req.onsuccess = async () => {
-        const keys = req.result || [];
-        const map = {};
-        await Promise.all(keys.map(k => new Promise(res => {
-          const g = store.get(k);
-          g.onsuccess = () => {
-            if (g.result?.blob) {
-              map[k] = {
-                blob: g.result.blob,
-                url: URL.createObjectURL(g.result.blob),
-                updatedAt: g.result.updatedAt
-              };
-            }
-            res();
-          };
-          g.onerror = () => res();
-        })));
-        resolve(map);
-      };
-      req.onerror = () => reject(req.error);
-    });
-  }
-
-  // Toast
-  let toastTimer = null;
-  function showToast(msg) {
-    const el = document.getElementById('toast');
-    el.textContent = msg;
-    el.classList.remove('hidden');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
-  }
-
-  // Metrics Calculation
-  function computeMetrics() {
-    const h = parseFloat(profile.height);
-    const w = parseFloat(profile.weight);
-    const waist = parseFloat(profile.waist);
-    const hip = parseFloat(profile.hip);
-
-    let bmi = '--';
-    let bmiTag = '待填身高体重';
-    if (h > 0 && w > 0) {
-      const val = w / ((h / 100) ** 2);
-      bmi = val.toFixed(1);
-      bmiTag = val < 18.5 ? '偏瘦' : val < 21 ? '纤细标准' : val < 24 ? '标准健康' : '偏高';
-    }
-
-    let whr = '--';
-    let whrTag = '待填腰臀';
-    if (waist > 0 && hip > 0) {
-      const val = waist / hip;
-      whr = val.toFixed(2);
-      whrTag = val <= 0.72 ? '沙漏曲线' : val <= 0.78 ? '曲线匀称' : '可加强腰臀差';
-    }
-
-    // Progress: 4 core fields (40%) + 3 required photos (60%)
-    const coreDone = ['height', 'weight', 'waist', 'hip'].filter(k => parseFloat(profile[k]) > 0).length;
-    const reqPhotosDone = ['front', 'side', 'back'].filter(id => Boolean(photoBlobs[id])).length;
-    const pct = Math.round((coreDone / 4) * 40 + (reqPhotosDone / 3) * 60);
-    const progressTag = pct === 100 ? '可导出分析 ✨' : reqPhotosDone === 0 ? '待拍体态照' : `已拍 ${reqPhotosDone}/3 张`;
-
-    return { bmi, bmiTag, whr, whrTag, pct, progressTag };
-  }
-
-  function updateHeroMetrics() {
-    const m = computeMetrics();
-    document.getElementById('metricBmi').textContent = m.bmi;
-    document.getElementById('metricBmiTag').textContent = m.bmiTag;
-    document.getElementById('metricWhr').textContent = m.whr;
-    document.getElementById('metricWhrTag').textContent = m.whrTag;
-    document.getElementById('metricProgress').textContent = `${m.pct}%`;
-    document.getElementById('metricProgressTag').textContent = m.progressTag;
-  }
-
-  // Render Profile Tab
-  function renderProfile() {
-    ['height', 'weight', 'waist', 'hip', 'shoulder', 'bust', 'arm', 'thigh', 'calf', 'bodyfat'].forEach(k => {
-      const el = document.getElementById(`f-${k}`);
-      if (el) el.value = profile[k] || '';
-    });
-    document.getElementById('f-freq').value = profile.freq;
-    document.getElementById('f-duration').value = profile.duration;
-    document.getElementById('f-notes').value = profile.notes || '';
-
-    const goalWrap = document.getElementById('goalChips');
-    goalWrap.innerHTML = '';
-    GOAL_OPTIONS.forEach(opt => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `chip${profile.goals.includes(opt) ? ' selected' : ''}`;
-      btn.textContent = opt;
-      btn.addEventListener('click', () => {
-        if (profile.goals.includes(opt)) {
-          profile.goals = profile.goals.filter(g => g !== opt);
-        } else {
-          profile.goals.push(opt);
-        }
-        saveProfile();
-        renderProfile();
-      });
-      goalWrap.appendChild(btn);
-    });
-
-    const envWrap = document.getElementById('envChips');
-    envWrap.innerHTML = '';
-    ENV_OPTIONS.forEach(opt => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `chip${profile.envs.includes(opt) ? ' selected' : ''}`;
-      btn.textContent = opt;
-      btn.addEventListener('click', () => {
-        if (profile.envs.includes(opt)) {
-          profile.envs = profile.envs.filter(e => e !== opt);
-        } else {
-          profile.envs.push(opt);
-        }
-        saveProfile();
-        renderProfile();
-      });
-      envWrap.appendChild(btn);
-    });
-
-    updateHeroMetrics();
-  }
-
-  // Render Capture Tab
-  function renderCapture() {
-    const photoWrap = document.getElementById('photoSlotsContainer');
-    photoWrap.innerHTML = '';
-
-    PHOTO_SLOTS.forEach(slot => {
-      const hasPhoto = Boolean(photoBlobs[slot.id]);
-      const card = document.createElement('div');
-      card.className = `slot-card${hasPhoto ? ' done' : ''}`;
-      card.innerHTML = `
-        <div class="slot-top">
-          <div class="slot-thumb" data-upload="${slot.id}">
-            ${hasPhoto
-              ? `<img src="${photoBlobs[slot.id].url}" alt="${slot.title}">`
-              : `${slot.svg}<span class="thumb-hint">点击上传</span>`
-            }
-          </div>
-          <div class="slot-info">
-            <div class="slot-header">
-              <span class="slot-title">${slot.title}</span>
-              ${hasPhoto
-                ? `<span class="slot-badge ok">✓ 已采集</span>`
-                : `<span class="slot-badge ${slot.required ? 'req' : 'opt'}">${slot.required ? '必拍' : '强烈建议'}</span>`
-              }
-            </div>
-            <p class="slot-purpose">${slot.purpose}</p>
-            <ul class="slot-cues">${slot.cues.map(c => `<li>${c}</li>`).join('')}</ul>
-          </div>
+    const card = document.createElement('div');
+    card.className = `ex-card${done ? ' done' : ''}`;
+    card.innerHTML = `
+      <div class="ex-top">
+        <div class="check-box">${done ? '✓' : ''}</div>
+        <div>
+          <div class="ex-title">${ex.title}</div>
+          <div class="ex-meta">${ex.meta}</div>
+          <div class="ex-cue">${ex.cue}</div>
         </div>
-        <div class="slot-actions">
-          <button type="button" class="slot-btn primary" data-upload="${slot.id}">${hasPhoto ? '重新拍照 / 换图' : '拍照 / 从相册选择'}</button>
-          ${hasPhoto ? `<button type="button" class="slot-btn remove" data-remove="${slot.id}">删除</button>` : ''}
-        </div>
-      `;
-
-      card.querySelectorAll('[data-upload]').forEach(el => {
-        el.addEventListener('click', () => {
-          activeUploadSlot = slot.id;
-          const input = document.getElementById('photoFileInput');
-          input.value = '';
-          input.click();
-        });
-      });
-
-      const rem = card.querySelector('[data-remove]');
-      if (rem) {
-        rem.addEventListener('click', async () => {
-          if (photoBlobs[slot.id]?.url) URL.revokeObjectURL(photoBlobs[slot.id].url);
-          delete photoBlobs[slot.id];
-          await dbDeletePhoto(slot.id);
-          lastCollageDataUrl = null;
-          updateHeroMetrics();
-          renderCapture();
-          showToast('已删除该照片');
-        });
-      }
-
-      photoWrap.appendChild(card);
+      </div>
+    `;
+    card.addEventListener('click', () => {
+      state.workoutChecks[ck] = !state.workoutChecks[ck];
+      saveState();
+      renderWorkout();
     });
+    listEl.appendChild(card);
+  });
 
-    const vidWrap = document.getElementById('videoGuideContainer');
-    vidWrap.innerHTML = '';
-    VIDEO_GUIDES.forEach(v => {
-      const done = Boolean(profile.videos[v.id]);
-      const card = document.createElement('div');
-      card.className = `slot-card${done ? ' done' : ''}`;
-      card.innerHTML = `
-        <div class="video-row">
-          <div class="check-box">${done ? '✓' : ''}</div>
-          <div class="slot-info">
-            <div class="slot-header">
-              <span class="slot-title">${v.title}</span>
-              <span class="slot-badge ${done ? 'ok' : 'opt'}">${done ? '已拍好' : '选拍'}</span>
-            </div>
-            <p class="slot-purpose">${v.purpose}</p>
-            <p class="hint-text" style="margin:5px 0 0">${v.cues}</p>
-          </div>
-        </div>
-      `;
-      card.addEventListener('click', () => {
-        profile.videos[v.id] = !profile.videos[v.id];
-        saveProfile();
-        renderCapture();
-      });
-      vidWrap.appendChild(card);
+  const pct = Math.round((doneCount / day.exercises.length) * 100);
+  document.getElementById('wkDoneCount').textContent = String(state.completedSessions.length);
+  document.getElementById('wkTodayPct').textContent = `${pct}%`;
+  document.getElementById('wkTodayFrac').textContent = `${doneCount}/${day.exercises.length} 动作`;
+}
+
+// ================= PROFILE TAB =================
+let activePhotoSlot = null;
+
+function renderProfile() {
+  const p = state.profile;
+  ['height', 'weight', 'waist', 'hip', 'shoulder', 'thigh'].forEach(k => {
+    const el = document.getElementById(`f-${k}`);
+    if (el) el.value = p[k] || '';
+  });
+
+  const h = parseFloat(p.height) || 163;
+  const w = parseFloat(p.weight) || 50;
+  const waist = parseFloat(p.waist) || 69;
+  const hip = parseFloat(p.hip) || 92;
+  const bmi = (w / ((h / 100) ** 2)).toFixed(1);
+  const whr = (waist / hip).toFixed(2);
+  document.getElementById('profileMetricsMini').textContent = `BMI ${bmi} · WHR ${whr}`;
+
+  const hist = document.getElementById('snapshotHistory');
+  hist.innerHTML = (state.snapshots || []).slice(-6).reverse().map(s =>
+    `<div class="snap-row"><span>${s.date}</span><span>${s.weight}kg · 腰${s.waist} / 臀${s.hip}</span></div>`
+  ).join('');
+
+  const slots = [
+    { id: 'front', label: '正面' },
+    { id: 'side', label: '侧面' },
+    { id: 'back', label: '背面' }
+  ];
+  const grid = document.getElementById('photoSlotsMini');
+  grid.innerHTML = '';
+  slots.forEach(s => {
+    const div = document.createElement('div');
+    div.className = 'mini-photo';
+    div.innerHTML = photoUrls[s.id]
+      ? `<img src="${photoUrls[s.id]}" alt="${s.label}">`
+      : `<span>+ ${s.label}</span>`;
+    div.addEventListener('click', () => {
+      activePhotoSlot = s.id;
+      const inp = document.getElementById('photoFileInput');
+      inp.value = '';
+      inp.click();
     });
+    grid.appendChild(div);
+  });
+}
+
+// ================= NAVIGATION & EVENTS =================
+function switchTab(tab) {
+  document.querySelectorAll('.tab-view').forEach(v => v.classList.remove('active'));
+  document.getElementById(`view-${tab}`).classList.add('active');
+  document.querySelectorAll('.tab-item').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  if (tab === 'workout') renderWorkout();
+  if (tab === 'profile') renderProfile();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+document.querySelectorAll('.tab-item').forEach(btn => {
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+});
+
+document.querySelectorAll('#modelSourceSeg .seg-btn').forEach(btn => {
+  btn.addEventListener('click', () => setModelSource(btn.dataset.src));
+});
+
+document.querySelectorAll('[data-pose]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    currentPose = btn.dataset.pose;
+    document.querySelectorAll('[data-pose]').forEach(b => b.classList.toggle('active', b.dataset.pose === currentPose));
+    buildParametricModel();
+    showToast(currentPose === 'target' ? '✨ 已切换到 4 周目标体态' : '已切换到当前体态');
+  });
+});
+
+document.getElementById('toggleMusclesBtn').addEventListener('click', e => {
+  showMuscles = !showMuscles;
+  e.target.classList.toggle('active', showMuscles);
+  muscleHighlights.forEach(m => { m.visible = showMuscles; });
+});
+
+document.querySelectorAll('[data-cam]').forEach(btn => {
+  btn.addEventListener('click', () => setCameraView(btn.dataset.cam));
+});
+document.getElementById('resetCamBtn').addEventListener('click', () => setCameraView('iso'));
+
+const triggerGlbPick = () => {
+  const inp = document.getElementById('glbFileInput');
+  inp.value = '';
+  inp.click();
+};
+document.getElementById('importGlbBtn').addEventListener('click', triggerGlbPick);
+document.getElementById('importGlbBtnOverlay').addEventListener('click', triggerGlbPick);
+
+document.getElementById('glbFileInput').addEventListener('change', async e => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    showToast('正在本机加载 3D 扫描模型…');
+    await dbPut(GLB_KEY, { blob: file, name: file.name, updatedAt: Date.now() });
+    await loadUserScanGlb(file, file.name);
+    setModelSource('scan');
+    showToast('✅ 真人 3D 模型已保存在本机！');
+  } catch {
+    showToast('GLB 加载失败，请确认文件完整');
   }
+});
 
-  // Build Summary Text for Karen
-  function buildSummaryText() {
-    const m = computeMetrics();
-    const today = new Date();
-    const dateStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    const lines = [
-      `【形语 BodyLab · 身材与体态建模数据卡】（${dateStr}）`,
-      `• 基础数据：身高 ${profile.height || '未填'} cm | 体重 ${profile.weight || '未填'} kg | BMI ${m.bmi}（${m.bmiTag}）`,
-      `• 核心围度：腰围 ${profile.waist || '未填'} cm | 臀围 ${profile.hip || '未填'} cm | 腰臀比 ${m.whr}（${m.whrTag}）`
-    ];
+document.getElementById('removeGlbBtn').addEventListener('click', async () => {
+  if (!scanGroup) return;
+  scene.remove(scanGroup);
+  scanGroup = null;
+  userScanBlob = null;
+  await dbDelete(GLB_KEY);
+  document.getElementById('scanEmptyOverlay').classList.remove('hidden');
+  document.getElementById('scanFileMeta').textContent = '支持 Polycam 导出的 .glb 文件（仅存在本机 IndexedDB）';
+  showToast('已从本机移除 3D 扫描');
+});
 
-    const extras = [
-      ['肩宽', profile.shoulder, 'cm'],
-      ['胸围', profile.bust, 'cm'],
-      ['大臂围', profile.arm, 'cm'],
-      ['大腿根围', profile.thigh, 'cm'],
-      ['小腿围', profile.calf, 'cm'],
-      ['体脂率', profile.bodyfat, '%']
-    ].filter(([, val]) => String(val || '').trim() !== '');
+document.querySelectorAll('.t-btn[data-sec]').forEach(btn => {
+  btn.addEventListener('click', () => startRestTimer(Number(btn.dataset.sec)));
+});
+document.getElementById('timerStopBtn').addEventListener('click', () => {
+  clearInterval(timerInterval);
+  timerLeft = 45;
+  updateTimerDisplay();
+});
 
-    if (extras.length) {
-      lines.push(`• 精细围度：${extras.map(([k, v, u]) => `${k} ${v}${u}`).join(' | ')}`);
-    }
-
-    lines.push(
-      `• 健身目标：${profile.goals.length ? profile.goals.join('、') : '未选择'}`,
-      `• 场地器械：${profile.envs.length ? profile.envs.join('、') : '未选择'}`,
-      `• 训练节奏：${profile.freq}，${profile.duration}`
-    );
-
-    if (profile.notes.trim()) {
-      lines.push(`• 身体/旧伤备注：${profile.notes.trim()}`);
-    }
-
-    const capturedPhotos = PHOTO_SLOTS.filter(s => Boolean(photoBlobs[s.id])).map(s => s.title.replace(/^\d+\.\s*/, ''));
-    const capturedVideos = VIDEO_GUIDES.filter(v => Boolean(profile.videos[v.id])).map(v => v.title);
-    lines.push(`• 已采集体态照：${capturedPhotos.length ? capturedPhotos.join('、') : '暂未上传'}`);
-    if (capturedVideos.length) {
-      lines.push(`• 已拍动态视频：${capturedVideos.join('、')}`);
-    }
-    lines.push('请 Karen 帮我做体态比例分析，并定制专属健身计划！');
-    return lines.join('\n');
+document.getElementById('completeWorkoutBtn').addEventListener('click', () => {
+  const key = `${todayKey()}::${state.activeDay}`;
+  if (!state.completedSessions.includes(key)) {
+    state.completedSessions.push(key);
+    saveState();
+    renderWorkout();
+    showToast('🎉 太棒了！今日训练已打卡完成！');
+  } else {
+    showToast('今天这一套已经打过卡啦 ✓');
   }
+});
 
-  // Generate 3-View Posture Alignment Collage locally via Canvas
-  function loadImageFromBlob(blob) {
-    return new Promise((resolve, reject) => {
-      const url = URL.createObjectURL(blob);
-      const img = new Image();
-      img.onload = () => {
-        URL.revokeObjectURL(url);
-        resolve(img);
-      };
-      img.onerror = err => {
-        URL.revokeObjectURL(url);
-        reject(err);
-      };
-      img.src = url;
-    });
+document.querySelectorAll('[data-field]').forEach(inp => {
+  inp.addEventListener('input', e => {
+    state.profile[e.target.dataset.field] = e.target.value;
+    saveState();
+    buildParametricModel();
+    renderProfile();
+  });
+});
+
+document.getElementById('saveSnapshotBtn').addEventListener('click', () => {
+  const p = state.profile;
+  state.snapshots.push({ date: todayKey(), weight: p.weight, waist: p.waist, hip: p.hip });
+  saveState();
+  renderProfile();
+  showToast('✓ 已记录今日围度快照');
+});
+
+document.getElementById('copySummaryBtn').addEventListener('click', async () => {
+  const p = state.profile;
+  const txt = `【形语 BodyLab 进度】身高 ${p.height}cm | 体重 ${p.weight}kg | 腰 ${p.waist}cm | 臀 ${p.hip}cm | 已完成训练 ${state.completedSessions.length} 次`;
+  try {
+    await navigator.clipboard.writeText(txt);
+    showToast('✅ 已复制到剪贴板');
+  } catch {
+    showToast('请手动复制');
   }
+});
 
-  async function generateCollage() {
-    const slots = [
-      { id: 'front', label: 'FRONT · 正面' },
-      { id: 'side', label: 'SIDE · 侧面' },
-      { id: 'back', label: 'BACK · 背面' }
-    ];
-    const available = slots.filter(s => Boolean(photoBlobs[s.id]));
-    const emptyEl = document.getElementById('collageEmpty');
-    const previewEl = document.getElementById('collagePreview');
-    const dlBtn = document.getElementById('downloadCollageBtn');
+document.getElementById('photoFileInput').addEventListener('change', async e => {
+  const file = e.target.files?.[0];
+  if (!file || !activePhotoSlot) return;
+  await dbPut(activePhotoSlot, { blob: file, updatedAt: Date.now() });
+  if (photoUrls[activePhotoSlot]) URL.revokeObjectURL(photoUrls[activePhotoSlot]);
+  photoUrls[activePhotoSlot] = URL.createObjectURL(file);
+  renderProfile();
+  showToast('✓ 照片已存本机');
+});
 
-    if (available.length === 0) {
-      emptyEl.classList.remove('hidden');
-      previewEl.classList.add('hidden');
-      dlBtn.disabled = true;
-      lastCollageDataUrl = null;
-      return;
+document.getElementById('clearAllBtn').addEventListener('click', async () => {
+  if (!confirm('确定清空本机保存的所有照片和 GLB 扫描文件吗？')) return;
+  await dbClear();
+  Object.values(photoUrls).forEach(u => URL.revokeObjectURL(u));
+  photoUrls = {};
+  if (scanGroup) { scene.remove(scanGroup); scanGroup = null; }
+  renderProfile();
+  showToast('已清空本机照片与扫描');
+});
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+}
+
+initThree();
+renderWorkout();
+(async () => {
+  try {
+    for (const id of ['front', 'side', 'back']) {
+      const rec = await dbGet(id);
+      if (rec?.blob) photoUrls[id] = URL.createObjectURL(rec.blob);
     }
-
-    const showGrid = document.getElementById('gridOverlayToggle').checked;
-    const panelW = 540;
-    const panelH = 920;
-    const pad = 24;
-    const headerH = 88;
-    const count = available.length;
-    const canvasW = pad * (count + 1) + panelW * count;
-    const canvasH = headerH + panelH + pad * 2;
-
-    const canvas = document.getElementById('collageCanvas');
-    canvas.width = canvasW;
-    canvas.height = canvasH;
-    const ctx = canvas.getContext('2d');
-
-    // Background
-    ctx.fillStyle = '#1C1F1D';
-    ctx.fillRect(0, 0, canvasW, canvasH);
-
-    // Header text
-    const m = computeMetrics();
-    ctx.fillStyle = '#FAF8F5';
-    ctx.font = 'bold 30px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
-    ctx.fillText('形语 BodyLab · 体态建模三视图', pad, 46);
-    ctx.fillStyle = '#C9A89A';
-    ctx.font = '20px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
-    ctx.fillText(
-      `${profile.height || '--'}cm · ${profile.weight || '--'}kg · 腰${profile.waist || '--'} / 臀${profile.hip || '--'} · WHR ${m.whr}`,
-      pad,
-      74
-    );
-
-    // Panels
-    for (let i = 0; i < count; i++) {
-      const s = available[i];
-      const x = pad + i * (panelW + pad);
-      const y = headerH + pad / 2;
-
-      ctx.fillStyle = '#282C2A';
-      ctx.fillRect(x, y, panelW, panelH);
-
-      const img = await loadImageFromBlob(photoBlobs[s.id].blob);
-      // Contain full body without cropping head or feet
-      const scale = Math.min(panelW / img.width, (panelH - 42) / img.height);
-      const drawW = img.width * scale;
-      const drawH = img.height * scale;
-      const dx = x + (panelW - drawW) / 2;
-      const dy = y + 42 + ((panelH - 42) - drawH) / 2;
-      ctx.drawImage(img, dx, dy, drawW, drawH);
-
-      // Panel label bar
-      ctx.fillStyle = 'rgba(28, 31, 29, 0.88)';
-      ctx.fillRect(x, y, panelW, 42);
-      ctx.fillStyle = '#FAF8F5';
-      ctx.font = 'bold 20px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
-      ctx.fillText(s.label, x + 16, y + 28);
-
-      // Reference alignment grid
-      if (showGrid) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(116, 224, 198, 0.55)';
-        ctx.lineWidth = 2;
-        ctx.setLineDash([8, 8]);
-        // Vertical plumb line
-        const cx = x + panelW / 2;
-        ctx.beginPath();
-        ctx.moveTo(cx, y + 42);
-        ctx.lineTo(cx, y + panelH);
-        ctx.stroke();
-
-        // Horizontal alignment lines (shoulder / waist / hip / knee approx ratios)
-        ctx.strokeStyle = 'rgba(235, 190, 165, 0.36)';
-        ctx.lineWidth = 1.5;
-        [0.24, 0.44, 0.56, 0.76].forEach(ratio => {
-          const ly = y + 42 + (panelH - 42) * ratio;
-          ctx.beginPath();
-          ctx.moveTo(x, ly);
-          ctx.lineTo(x + panelW, ly);
-          ctx.stroke();
-        });
-        ctx.restore();
-      }
+    const glbRec = await dbGet(GLB_KEY);
+    if (glbRec?.blob) {
+      await loadUserScanGlb(glbRec.blob, glbRec.name || 'ying.glb');
     }
-
-    lastCollageDataUrl = canvas.toDataURL('image/jpeg', 0.9);
-    previewEl.src = lastCollageDataUrl;
-    emptyEl.classList.add('hidden');
-    previewEl.classList.remove('hidden');
-    dlBtn.disabled = false;
-  }
-
-  function renderExport() {
-    document.getElementById('summaryPreview').textContent = buildSummaryText();
-    generateCollage().catch(() => {});
-  }
-
-  function switchTab(tab) {
-    document.querySelectorAll('.tab-view').forEach(v => v.classList.remove('active'));
-    document.getElementById(`view-${tab}`).classList.add('active');
-    document.querySelectorAll('.tab-item').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-    if (tab === 'profile') renderProfile();
-    if (tab === 'capture') renderCapture();
-    if (tab === 'export') renderExport();
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  }
-
-  // Bindings
-  document.querySelectorAll('.tab-item').forEach(btn => {
-    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
-  });
-
-  document.querySelectorAll('[data-field]').forEach(inp => {
-    inp.addEventListener('input', e => {
-      profile[e.target.dataset.field] = e.target.value;
-      saveProfile();
-    });
-  });
-
-  document.getElementById('f-freq').addEventListener('change', e => {
-    profile.freq = e.target.value;
-    saveProfile();
-  });
-
-  document.getElementById('f-duration').addEventListener('change', e => {
-    profile.duration = e.target.value;
-    saveProfile();
-  });
-
-  document.getElementById('f-notes').addEventListener('input', e => {
-    profile.notes = e.target.value;
-    saveProfile();
-  });
-
-  document.getElementById('toggleGuideBtn').addEventListener('click', () => {
-    const box = document.getElementById('measureGuide');
-    box.classList.toggle('hidden');
-  });
-
-  document.getElementById('goCaptureBtn').addEventListener('click', () => switchTab('capture'));
-  document.getElementById('goExportBtn').addEventListener('click', () => switchTab('export'));
-
-  document.getElementById('photoFileInput').addEventListener('change', async e => {
-    const file = e.target.files?.[0];
-    if (!file || !activeUploadSlot) return;
-    try {
-      await dbPutPhoto(activeUploadSlot, file);
-      if (photoBlobs[activeUploadSlot]?.url) URL.revokeObjectURL(photoBlobs[activeUploadSlot].url);
-      photoBlobs[activeUploadSlot] = {
-        blob: file,
-        url: URL.createObjectURL(file),
-        updatedAt: Date.now()
-      };
-      lastCollageDataUrl = null;
-      updateHeroMetrics();
-      renderCapture();
-      showToast('✓ 已保存到本机');
-    } catch {
-      showToast('照片保存失败，请重试');
-    }
-  });
-
-  document.getElementById('gridOverlayToggle').addEventListener('change', () => {
-    generateCollage().catch(() => {});
-  });
-
-  document.getElementById('buildCollageBtn').addEventListener('click', async () => {
-    await generateCollage();
-    if (lastCollageDataUrl) showToast('✨ 三视图拼图已生成');
-  });
-
-  document.getElementById('downloadCollageBtn').addEventListener('click', () => {
-    if (!lastCollageDataUrl) return;
-    const a = document.createElement('a');
-    a.href = lastCollageDataUrl;
-    a.download = `bodylab-posture-${new Date().toISOString().slice(0, 10)}.jpg`;
-    a.click();
-    showToast('正在下载，也可长按预览图存到相册');
-  });
-
-  document.getElementById('copySummaryBtn').addEventListener('click', async () => {
-    const text = buildSummaryText();
-    try {
-      await navigator.clipboard.writeText(text);
-      showToast('✅ 数据卡已复制，去 Teams 粘贴给 Karen 吧');
-    } catch {
-      showToast('请长按上方文字手动复制');
-    }
-  });
-
-  document.getElementById('clearAllBtn').addEventListener('click', async () => {
-    if (!confirm('确定彻底清空本机保存的所有照片和围度数据吗？')) return;
-    Object.values(photoBlobs).forEach(p => p?.url && URL.revokeObjectURL(p.url));
-    photoBlobs = {};
-    await dbClearPhotos();
-    localStorage.removeItem(STORAGE_KEY);
-    profile = structuredClone(DEFAULT_PROFILE);
-    lastCollageDataUrl = null;
-    renderExport();
-    updateHeroMetrics();
-    showToast('已彻底清空本机数据');
-  });
-
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
-    });
-  }
-
-  // Boot
-  dbLoadAllPhotos()
-    .then(map => {
-      photoBlobs = map;
-      renderProfile();
-    })
-    .catch(() => {
-      renderProfile();
-    });
+  } catch {}
 })();
