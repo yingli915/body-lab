@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="形语 BodyLab">
   <meta name="theme-color" content="#F7F6F3">
-  <title>形语 BodyLab · 真人 3D 肌肉与体态评估</title>
+  <title>形语 BodyLab · 高清肌肉解剖 & 3D 扫描</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
   <link rel="icon" type="image/png" href="./icon-180.png">
@@ -26,7 +26,7 @@
     <header class="app-header">
       <div class="header-row">
         <div>
-          <p class="eyebrow">BODYLAB V4 · 真人 3D 扫描 × 肌肉热力图</p>
+          <p class="eyebrow">BODYLAB V5 · 专业肌肉解剖 × 3D 校正扫描</p>
           <h1 class="app-title">形语 BodyLab</h1>
         </div>
         <button type="button" class="mini-pill" id="importGlbBtn">换新扫描</button>
@@ -34,41 +34,58 @@
     </header>
 
     <main class="main-content">
-      <!-- TAB 1: REAL 3D BODY + DIRECT MUSCLE HEATMAP -->
-      <section id="view-model3d" class="tab-view active" aria-label="真人3D肌肉模型">
+      <!-- TAB 1: ANATOMICAL MUSCLE ATLAS + SMOOTHED 3D SCAN -->
+      <section id="view-model3d" class="tab-view active" aria-label="肌肉解剖与3D扫描">
         <div class="viewer-card">
+          <div class="viewer-topbar">
+            <div class="seg-control" id="displayModeSeg">
+              <button type="button" class="seg-btn active" data-mode="atlas">高清肌肉解剖图</button>
+              <button type="button" class="seg-btn" data-mode="scan3d">我的 3D 扫描(已平滑)</button>
+            </div>
+          </div>
+
           <div class="muscle-legend">
             <span class="leg-item"><i style="background:#E05252"></i>过紧需拉伸</span>
             <span class="leg-item"><i style="background:#F0A830"></i>重点强化唤醒</span>
             <span class="leg-item"><i style="background:#36B37E"></i>状态优秀</span>
           </div>
 
-          <div class="canvas-stage" id="threeStage">
-            <div class="stage-overlay-hint" id="stageHint">正在加载你的真人 3D 模型…</div>
+          <!-- MODE A: HIGH-CRAFT ANATOMICAL MUSCLE ATLAS -->
+          <div id="atlasPanel">
+            <div class="atlas-stage" id="atlasStage"></div>
+            <div class="viewer-controls">
+              <div class="cam-row" style="grid-template-columns: repeat(3, 1fr);">
+                <button type="button" class="cam-btn active-cam" data-aview="front">正面肌群</button>
+                <button type="button" class="cam-btn" data-aview="side">侧面力线</button>
+                <button type="button" class="cam-btn" data-aview="back">背面肌群</button>
+              </div>
+              <div class="mode-row" id="sidePoseRow" style="display:none;">
+                <button type="button" class="mode-chip active" data-spose="current">当前体态偏移</button>
+                <button type="button" class="mode-chip" data-spose="target">4周回正目标 ✨</button>
+              </div>
+            </div>
           </div>
 
-          <div class="viewer-controls">
-            <div class="mode-row">
-              <button type="button" class="mode-chip active" data-viewmode="heatmap">真人+肌肉热力</button>
-              <button type="button" class="mode-chip" data-viewmode="real">纯真人 3D</button>
-              <button type="button" class="mode-chip active" id="togglePlumbBtn">体态力线</button>
+          <!-- MODE B: SMOOTHED & ALIGNED REAL 3D SCAN -->
+          <div id="scan3dPanel" class="hidden">
+            <div class="canvas-stage" id="threeStage">
+              <div class="stage-overlay-hint" id="stageHint">正在加载平滑校正后的 3D 扫描…</div>
             </div>
-
-            <div class="slider-row">
-              <label for="heatOpacitySlider">热力叠加 <strong id="heatOpacityVal">55%</strong></label>
-              <input type="range" id="heatOpacitySlider" min="0" max="85" value="55">
-            </div>
-
-            <div class="slider-row">
-              <label for="yawOffsetSlider">朝向微调 <strong id="yawOffsetVal">0°</strong></label>
-              <input type="range" id="yawOffsetSlider" min="-180" max="180" value="0">
-            </div>
-
-            <div class="cam-row">
-              <button type="button" class="cam-btn" data-cam="front">正面</button>
-              <button type="button" class="cam-btn" data-cam="side">右侧面</button>
-              <button type="button" class="cam-btn" data-cam="back">背面</button>
-              <button type="button" class="cam-btn" data-cam="iso">3/4 透视</button>
+            <div class="viewer-controls">
+              <div class="slider-row">
+                <label for="heatOpacitySlider">热力叠加 <strong id="heatOpacityVal">45%</strong></label>
+                <input type="range" id="heatOpacitySlider" min="0" max="80" value="45">
+              </div>
+              <div class="slider-row">
+                <label for="yawOffsetSlider">朝向微调 <strong id="yawOffsetVal">0°</strong></label>
+                <input type="range" id="yawOffsetSlider" min="-180" max="180" value="0">
+              </div>
+              <div class="cam-row">
+                <button type="button" class="cam-btn" data-cam="front">正面</button>
+                <button type="button" class="cam-btn" data-cam="side">右侧面</button>
+                <button type="button" class="cam-btn" data-cam="back">背面</button>
+                <button type="button" class="cam-btn" data-cam="iso">3/4 透视</button>
+              </div>
             </div>
           </div>
         </div>
@@ -89,8 +106,8 @@
         <!-- Quick Tap Muscle Directory -->
         <div class="card">
           <div class="card-head">
-            <h2>点身体部位或下方标签看诊断</h2>
-            <span class="sub-hint">10 大核心肌群</span>
+            <h2>10 大核心肌群评估（点击高亮）</h2>
+            <span class="sub-hint">163cm · 50kg · 69/92</span>
           </div>
           <div class="muscle-pills" id="muscleDirectory"></div>
         </div>
@@ -134,7 +151,6 @@
         </div>
 
         <div id="exerciseList" class="slots-stack"></div>
-
         <button type="button" class="primary-btn full-btn" id="completeWorkoutBtn">✓ 完成今日训练打卡</button>
       </section>
 
@@ -146,30 +162,12 @@
             <span class="sub-hint" id="profileMetricsMini">BMI 18.8 · WHR 0.75</span>
           </div>
           <div class="input-grid">
-            <label class="field">
-              <span>身高 (cm)</span>
-              <input type="number" step="0.1" id="f-height" data-field="height">
-            </label>
-            <label class="field">
-              <span>体重 (kg)</span>
-              <input type="number" step="0.1" id="f-weight" data-field="weight">
-            </label>
-            <label class="field">
-              <span>腰围 (cm)</span>
-              <input type="number" step="0.1" id="f-waist" data-field="waist">
-            </label>
-            <label class="field">
-              <span>臀围 (cm)</span>
-              <input type="number" step="0.1" id="f-hip" data-field="hip">
-            </label>
-            <label class="field">
-              <span>肩宽 (cm)</span>
-              <input type="number" step="0.1" id="f-shoulder" data-field="shoulder" placeholder="39">
-            </label>
-            <label class="field">
-              <span>大腿根围 (cm)</span>
-              <input type="number" step="0.1" id="f-thigh" data-field="thigh" placeholder="选填">
-            </label>
+            <label class="field"><span>身高 (cm)</span><input type="number" step="0.1" id="f-height" data-field="height"></label>
+            <label class="field"><span>体重 (kg)</span><input type="number" step="0.1" id="f-weight" data-field="weight"></label>
+            <label class="field"><span>腰围 (cm)</span><input type="number" step="0.1" id="f-waist" data-field="waist"></label>
+            <label class="field"><span>臀围 (cm)</span><input type="number" step="0.1" id="f-hip" data-field="hip"></label>
+            <label class="field"><span>肩宽 (cm)</span><input type="number" step="0.1" id="f-shoulder" data-field="shoulder" placeholder="39"></label>
+            <label class="field"><span>大腿根围 (cm)</span><input type="number" step="0.1" id="f-thigh" data-field="thigh" placeholder="选填"></label>
           </div>
           <div class="btn-row-even" style="margin-top:12px;">
             <button type="button" class="secondary-btn" id="saveSnapshotBtn">记录今日围度快照</button>
@@ -191,7 +189,7 @@
     <nav class="tab-bar" aria-label="主导航">
       <button class="tab-item active" data-tab="model3d" type="button">
         <span class="tab-icon">🧬</span>
-        <span class="tab-label">我的3D</span>
+        <span class="tab-label">肌肉评估</span>
       </button>
       <button class="tab-item" data-tab="workout" type="button">
         <span class="tab-icon">💪</span>
@@ -209,6 +207,14 @@
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <style>
+    .atlas-stage {
+      width: 100%; height: 420px; border-radius: 16px;
+      background: radial-gradient(circle at 50% 35%, #232B30 0%, #11161A 100%);
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
+      padding: 6px;
+    }
+    .anatomy-svg { width: 100%; height: 100%; max-width: 265px; }
+    .cam-btn.active-cam { background: var(--ink); color: #FFF; border-color: var(--ink); }
     .slider-row {
       display: flex; align-items: center; gap: 10px;
       font-size: 12px; color: var(--text-sub); padding: 2px 4px;

@@ -1,9 +1,10 @@
-const CACHE_NAME = 'body-lab-v4';
+const CACHE_NAME = 'body-lab-v5';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
+  './anatomy-svg.js',
   './manifest.webmanifest',
   './icon-180.png',
   './icon-512.png'
