@@ -244,19 +244,20 @@ function smoothstep(edge0, edge1, x) {
 // Continuous C2 biomechanical deformation field applied in lockstep to all 634 bones & muscles:
 // - Calibrates female waist (68cm) & hip (92cm) silhouette
 // - Applies Ying's measured forward-head & rounded-shoulders posture at t=1.0, smoothly aligning to t=0.0!
+const _v = new THREE.Vector3();
+
 function applyPostureDeformation(t) {
   for (const entry of ecorcheEntries) {
     const base = entry.basePos;
     if (!base) continue;
     const posAttr = entry.mesh.geometry.attributes.position;
     const arr = posAttr.array;
-    const { sx, sy, sz, ox, oy, oz } = entry;
+    const { mWorld, mWorldInv } = entry;
 
     for (let i = 0; i < base.length; i += 3) {
-      // World-normalized coordinates in meters (feet y=0, height=1.63m, +Z front, X left/right)
-      let wx = base[i] * sx + ox;
-      let wy = base[i + 1] * sy + oy;
-      let wz = base[i + 2] * sz + oz;
+      // Exact mesh-local -> true world meters (y in [0..1.63m], +Z front)
+      _v.set(base[i], base[i + 1], base[i + 2]).applyMatrix4(mWorld);
+      let wx = _v.x, wy = _v.y, wz = _v.z;
 
       // 1) Female anthropometric waist/hip taper (68cm waist / 92cm hip)
       const waistBell = Math.exp(-Math.pow((wy - 1.03) / 0.11, 2));
@@ -266,31 +267,30 @@ function applyPostureDeformation(t) {
       wx *= waistScale * hipScaleX;
       wz *= waistScale;
       if (wz < 0) {
-        // Upper glute fullness boost in target (t -> 0)
         wz -= (0.012 + (1 - t) * 0.016) * hipBell;
       }
 
-      // 2) Forward Head Posture (+5.4cm anterior shift from C7 to head at t=1.0)
-      const neckWeight = smoothstep(1.24, 1.50, wy);
-      wz += t * 0.054 * neckWeight;
+      // 2) Forward Head Posture (+6.0cm anterior shift from C7 to head at t=1.0)
+      const neckWeight = smoothstep(1.22, 1.48, wy);
+      wz += t * 0.060 * neckWeight;
 
       // 3) Rounded Shoulders & Mild Upper-Thoracic Kyphosis at t=1.0
-      const shBand = Math.exp(-Math.pow((wy - 1.27) / 0.14, 2));
-      const lateralWeight = smoothstep(0.09, 0.21, Math.abs(wx));
-      // Shoulders & upper arms roll forward (+4.4cm) and drop slightly
-      wz += t * 0.044 * shBand * lateralWeight;
-      wy -= t * 0.010 * shBand * lateralWeight;
-      // Mild upper-back kyphotic rounding on posterior midline
+      const shBand = Math.exp(-Math.pow((wy - 1.27) / 0.15, 2));
+      const lateralWeight = smoothstep(0.08, 0.20, Math.abs(wx));
+      wz += t * 0.048 * shBand * lateralWeight;
+      wy -= t * 0.012 * shBand * lateralWeight;
       if (wz < 0 && Math.abs(wx) < 0.14) {
-        wz -= t * 0.014 * shBand * (1 - lateralWeight);
+        wz -= t * 0.016 * shBand * (1 - lateralWeight);
       }
 
-      // Convert back to local mesh space
-      arr[i]     = (wx - ox) / sx;
-      arr[i + 1] = (wy - oy) / sy;
-      arr[i + 2] = (wz - oz) / sz;
+      // Transform back to exact mesh-local space
+      _v.set(wx, wy, wz).applyMatrix4(mWorldInv);
+      arr[i]     = _v.x;
+      arr[i + 1] = _v.y;
+      arr[i + 2] = _v.z;
     }
     posAttr.needsUpdate = true;
+    entry.mesh.geometry.computeBoundingSphere();
   }
   updatePlumbLine(t);
 }
@@ -511,10 +511,10 @@ function initThree() {
       const oz = -center.z * scaleZ;
       root.scale.set(scaleX, scaleY, scaleZ);
       root.position.set(ox, oy, oz);
+      root.updateMatrixWorld(true);
 
       root.traverse(obj => {
         if (!obj.isMesh) return;
-        // Convert quantized/non-float positions to Float32Array so live posture morphing works smoothly!
         const pAttr = obj.geometry.attributes.position;
         const floatPos = new Float32Array(pAttr.count * 3);
         for (let i = 0; i < pAttr.count; i++) {
@@ -524,13 +524,15 @@ function initThree() {
         }
         obj.geometry.setAttribute('position', new THREE.BufferAttribute(floatPos, 3));
         const basePos = new Float32Array(floatPos);
+        const mWorld = obj.matrixWorld.clone();
+        const mWorldInv = mWorld.clone().invert();
 
         const name = obj.name || obj.parent?.name || '';
         const layer = detectLayer(obj);
         const group = layer === 'skeleton' ? null : matchGroupForMeshName(name);
         ecorcheEntries.push({
           mesh: obj, name, layer, group, origMat: obj.material,
-          basePos, sx: scaleX, sy: scaleY, sz: scaleZ, ox, oy, oz
+          basePos, mWorld, mWorldInv
         });
       });
 
