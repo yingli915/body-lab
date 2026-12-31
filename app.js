@@ -637,9 +637,29 @@ function renderWorkout() {
     const cleanQ = encodeURIComponent(ex.title.replace(/（.*?）/g, '').trim() + ' 标准动作教学');
     const biliUrl = `https://search.bilibili.com/all?keyword=${cleanQ}`;
     const c = document.createElement('div'); c.className = `ex-card${done ? ' done' : ''}`;
-    c.innerHTML = `<div class="ex-top"><div class="check-box">${done ? '✓' : ''}</div><div style="flex:1"><div class="ex-title">${ex.title}</div><div class="ex-meta">${ex.meta}</div><div class="ex-cue">${ex.cue}</div><div class="ex-links"><a class="ex-demo-link" href="${biliUrl}" target="_blank" rel="noopener">▶ B站看动作示范</a></div></div></div>`;
+    c.innerHTML = `
+      <div class="ex-top">
+        <div class="check-box">${done ? '✓' : ''}</div>
+        <div style="flex:1">
+          <div class="ex-title">${ex.title}</div>
+          <div class="ex-meta">${ex.meta}</div>
+          <div class="ex-cue">${ex.cue}</div>
+          <div class="ex-links">
+            <button type="button" class="ex-gif-btn">🎬 动图示范</button>
+            <a class="ex-demo-link" href="${biliUrl}" target="_blank" rel="noopener">▶ B站视频</a>
+          </div>
+          <div class="ex-gif-box hidden"><img src="./demos/${ex.id}.gif" alt="${ex.title} 动作示范" loading="lazy"></div>
+        </div>
+      </div>`;
+    const gifBtn = c.querySelector('.ex-gif-btn');
+    const gifBox = c.querySelector('.ex-gif-box');
+    gifBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      const open = gifBox.classList.toggle('hidden');
+      gifBtn.textContent = open ? '🎬 动图示范' : '🎬 收起动图';
+    });
     c.addEventListener('click', e => {
-      if (e.target.closest('a')) return;
+      if (e.target.closest('a, button')) return;
       state.workoutChecks[ck] = !state.workoutChecks[ck]; saveState(); renderWorkout();
     });
     list.appendChild(c);
