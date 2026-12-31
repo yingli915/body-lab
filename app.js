@@ -634,9 +634,14 @@ function renderWorkout() {
   day.exercises.forEach(ex => {
     const ck = `${today}::${day.id}::${ex.id}`, done = Boolean(state.workoutChecks[ck]);
     if (done) doneCount++;
+    const cleanQ = encodeURIComponent(ex.title.replace(/（.*?）/g, '').trim() + ' 标准动作教学');
+    const biliUrl = `https://search.bilibili.com/all?keyword=${cleanQ}`;
     const c = document.createElement('div'); c.className = `ex-card${done ? ' done' : ''}`;
-    c.innerHTML = `<div class="ex-top"><div class="check-box">${done ? '✓' : ''}</div><div><div class="ex-title">${ex.title}</div><div class="ex-meta">${ex.meta}</div><div class="ex-cue">${ex.cue}</div></div></div>`;
-    c.addEventListener('click', () => { state.workoutChecks[ck] = !state.workoutChecks[ck]; saveState(); renderWorkout(); });
+    c.innerHTML = `<div class="ex-top"><div class="check-box">${done ? '✓' : ''}</div><div style="flex:1"><div class="ex-title">${ex.title}</div><div class="ex-meta">${ex.meta}</div><div class="ex-cue">${ex.cue}</div><div class="ex-links"><a class="ex-demo-link" href="${biliUrl}" target="_blank" rel="noopener">▶ B站看动作示范</a></div></div></div>`;
+    c.addEventListener('click', e => {
+      if (e.target.closest('a')) return;
+      state.workoutChecks[ck] = !state.workoutChecks[ck]; saveState(); renderWorkout();
+    });
     list.appendChild(c);
   });
   document.getElementById('wkDoneCount').textContent = String(state.completedSessions.length);
