@@ -618,7 +618,30 @@ function startRestTimer(sec) {
   timerInterval = setInterval(() => { timerLeft--; updateTimerDisplay(); if (timerLeft <= 0) { clearInterval(timerInterval); showToast('⏰ 休息结束，开始下一组！'); } }, 1000);
 }
 
+const PHOTO_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
+const EX_MEDIA = {
+  a1: { db: 'Dynamic_Chest_Stretch', mw: 'https://musclewiki.com/exercises/female/shoulders' },
+  a2: { db: 'Superman', mw: 'https://musclewiki.com/exercises/female/traps-middle' },
+  a3: { db: 'Face_Pull', mw: 'https://musclewiki.com/exercises/female/shoulders' },
+  a4: { db: 'Barbell_Rear_Delt_Row', mw: 'https://musclewiki.com/exercises/female/lats' },
+  a5: { db: 'Behind_Head_Chest_Stretch', mw: 'https://musclewiki.com/exercises/female/chest' },
+  b1: { db: 'Pelvic_Tilt_Into_Bridge', mw: 'https://musclewiki.com/exercises/female/glutes' },
+  b2: { db: 'Butt_Lift_Bridge', mw: 'https://musclewiki.com/exercises/female/glutes' },
+  b3: { db: 'Split_Squat_with_Dumbbells', mw: 'https://musclewiki.com/exercises/female/glutes' },
+  b4: { db: 'Romanian_Deadlift', mw: 'https://musclewiki.com/exercises/female/hamstrings' },
+  b5: { db: 'Glute_Kickback', mw: 'https://musclewiki.com/exercises/female/glutes' },
+  c1: { db: 'Dead_Bug', mw: 'https://musclewiki.com/exercises/female/abdominals' },
+  c2: { db: 'Plank', mw: 'https://musclewiki.com/exercises/female/abdominals' },
+  c3: { db: 'Side_Bridge', mw: 'https://musclewiki.com/exercises/female/obliques' },
+  c4: { db: 'Superman', mw: 'https://musclewiki.com/exercises/female/lowerback' },
+  c5: { db: 'Cat_Stretch', mw: 'https://musclewiki.com/exercises/female/lowerback' }
+};
+
+let photoLoopTimers = [];
+
 function renderWorkout() {
+  photoLoopTimers.forEach(t => clearInterval(t));
+  photoLoopTimers = [];
   const today = todayKey();
   const pills = document.getElementById('workoutDayPills'); pills.innerHTML = '';
   WORKOUT_DAYS.forEach(d => {
@@ -636,6 +659,9 @@ function renderWorkout() {
     if (done) doneCount++;
     const cleanQ = encodeURIComponent(ex.title.replace(/（.*?）/g, '').trim() + ' 标准动作教学');
     const biliUrl = `https://search.bilibili.com/all?keyword=${cleanQ}`;
+    const media = EX_MEDIA[ex.id] || { db: 'Plank', mw: 'https://musclewiki.com/' };
+    const img0 = `${PHOTO_BASE}${media.db}/0.jpg`;
+    const img1 = `${PHOTO_BASE}${media.db}/1.jpg`;
     const c = document.createElement('div'); c.className = `ex-card${done ? ' done' : ''}`;
     c.innerHTML = `
       <div class="ex-top">
@@ -645,18 +671,32 @@ function renderWorkout() {
           <div class="ex-meta">${ex.meta}</div>
           <div class="ex-cue">${ex.cue}</div>
           <div class="ex-links">
-            <button type="button" class="ex-gif-btn">🎬 动图示范</button>
-            <a class="ex-demo-link" href="${biliUrl}" target="_blank" rel="noopener">▶ B站视频</a>
+            <button type="button" class="ex-gif-btn">📸 真人动图</button>
+            <a class="ex-demo-link" href="${media.mw}" target="_blank" rel="noopener">🔗 MuscleWiki</a>
+            <a class="ex-demo-link" href="${biliUrl}" target="_blank" rel="noopener">▶ B站</a>
           </div>
-          <div class="ex-gif-box hidden"><img src="./demos/${ex.id}.gif" alt="${ex.title} 动作示范" loading="lazy"></div>
+          <div class="ex-gif-box hidden"><img src="${img0}" alt="${ex.title} 真人动作示范" loading="lazy"></div>
         </div>
       </div>`;
     const gifBtn = c.querySelector('.ex-gif-btn');
     const gifBox = c.querySelector('.ex-gif-box');
+    const imgEl = gifBox.querySelector('img');
+    let timer = null, phase = 0;
     gifBtn.addEventListener('click', e => {
       e.stopPropagation();
-      const open = gifBox.classList.toggle('hidden');
-      gifBtn.textContent = open ? '🎬 动图示范' : '🎬 收起动图';
+      const hidden = gifBox.classList.toggle('hidden');
+      gifBtn.textContent = hidden ? '📸 真人动图' : '📸 收起示范';
+      if (!hidden) {
+        // Preload second frame and loop 0.jpg <-> 1.jpg smoothly
+        const pre = new Image(); pre.src = img1;
+        timer = setInterval(() => {
+          phase = 1 - phase;
+          imgEl.src = phase ? img1 : img0;
+        }, 850);
+        photoLoopTimers.push(timer);
+      } else if (timer) {
+        clearInterval(timer); timer = null;
+      }
     });
     c.addEventListener('click', e => {
       if (e.target.closest('a, button')) return;
